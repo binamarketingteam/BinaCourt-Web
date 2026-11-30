@@ -231,8 +231,8 @@ function drawReferenceInternalDimensions(ctx,c,box){
   const t=c.type==="takraw"?"sepak_takraw":c.type,W=c.w,H=c.h,m=.08,iw=W-2*m,ih=H-2*m,cx=W/2,cy=H/2;
   const X=r=>m+iw*r,Y=r=>m+ih*r;
   const px=x=>box.left+x/W*(box.right-box.left),py=y=>box.top+y/H*(box.bottom-box.top);
-  const units=state.measurementUnit==="ft"?"ft":"m";
-  const fmt=n=>formatLengthForUnit(n,units,2,true);
+  // Technical marking dimensions always use metres, independent of project units.
+  const fmt=n=>formatLengthForUnit(n,"m",2,true);
   const visible=(...keys)=>keys.every(k=>courtLineVisible(c,k));
   const drawn=[];
   const fs=Math.max(24,Math.min(32,(box.right-box.left)*.026));
@@ -366,7 +366,7 @@ basketball:[848,477,
 "424,34,0,28m|48,238,-90,15m|86,162,0,0.1m|424,247,0,3.6 m|166,458,0,8.325 m|131,154,0,5.8 m|702,156,0,4.6 m|185,238,0,6.75 m|71,252,0,1.2 m|75,217,0,1.575 m|78,320,0,1.75 m|111,288,0,0.85 m|145,319,0,0.85 m|167,288,0,0.85 m|128,335,0,0.4 m|734,241,18,1.25 m|28,239,-90,4.9 m|232,170,0,1.8 m|87,52,90,0.9 m",10,null,
 "208,190 189,194 174,204 164,220 160,238 164,256 174,272 189,282 208,285;641,190 659,194 674,204 685,220 688,238 685,256 674,272 659,282 641,285"]
 };
-function drawBinaPdfReference(ctx,ref,x,y,w,h){
+function drawBinaPdfReference(ctx,ref,x,y,w,h,outerLabels=null){
   const [rw,rh,white,dark,labels,page,net,dashed]=ref;
   const k=Math.min(w/rw,h/rh);
   ctx.save();ctx.translate(x+(w-rw*k)/2,y+(h-rh*k)/2);ctx.scale(k,k);
@@ -403,8 +403,9 @@ function drawBinaPdfReference(ctx,ref,x,y,w,h){
     ctx.fillStyle="#dce2e8";ctx.fillRect(cx-3,y1-4,6,5);ctx.fillRect(cx-3,y2-1,6,5);
   }
   paths(dark,"#172033",1.1);
-  for(const item of labels.split("|")){
-    const [lx,ly,angle,txt]=item.split(",");
+  for(const [index,item] of labels.split("|").entries()){
+    const [lx,ly,angle,originalText]=item.split(",");
+    const txt=outerLabels && index<2 ? outerLabels[index] : originalText;
     ctx.save();ctx.translate(Number(lx),Number(ly));ctx.rotate(Number(angle)*Math.PI/180);
     const size=page===10?10.8:page===8?11.5:13;
     ctx.font="bold "+size+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
@@ -437,18 +438,22 @@ async function buildCourtReferencePages(groups){
       const type=c.type==="takraw"?"sepak_takraw":c.type;
       const pdfRef=detailed&&!data.modified?BINA_PDF_COURT_REFERENCE[type]:null;
       if(pdfRef){
-        ctx.fillText("PDF REFERENCE (m)  |  PROJECT: "+dims.join(" x "),x+cellW/2,y+98,cellW-40);
-        drawBinaPdfReference(ctx,pdfRef,x+30,y+130,cellW-60,cellH-200);
+        // Anchor drawing directly below title, then anchor note to drawing bottom.
+        const maxW=cellW-60,maxH=Math.min(cellH-175,rows===1?1400:900);
+        const k=Math.min(maxW/pdfRef[0],maxH/pdfRef[1]);
+        const refW=pdfRef[0]*k,refH=pdfRef[1]*k,refY=y+96;
+        const outerLabels=state.measurementUnit==="ft"?dims:null;
+        drawBinaPdfReference(ctx,pdfRef,x+(cellW-refW)/2,refY,refW,refH,outerLabels);
         ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";ctx.textBaseline="alphabetic";
-        ctx.fillText("Reference line: "+data.ref[1]+"  |  PDF p. "+pdfRef[5],x+cellW/2,y+cellH-27,cellW-40);
+        ctx.fillText("Reference line: "+data.ref[1],x+cellW/2,refY+refH+45,cellW-40);
         continue;
       }
-      ctx.fillText(data.modified?"CUSTOM / PROJECT LAYOUT":"PROJECT LAYOUT",x+cellW/2,y+98);
+      if(data.modified)ctx.fillText("CUSTOM / PROJECT LAYOUT",x+cellW/2,y+98);
       const img=await referenceCourtImage(c);
-      const spaceBelow=detailed?75:55;
-      const dwMax=cellW-185,dhMax=cellH-180-spaceBelow;
+      const drawingTop=data.modified?155:130;
+      const dwMax=cellW-185,dhMax=Math.min(cellH-drawingTop-85,rows===1?1400:900);
       const scale=Math.min(dwMax/img.width,dhMax/img.height);
-      const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+155+(dhMax-dh)/2;
+      const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+drawingTop;
       ctx.drawImage(img,dx,dy,dw,dh);
       const pad=Math.max(.48,Math.min(c.w,c.h)*.045),px=dw*pad/(c.w+2*pad),py=dh*pad/(c.h+2*pad);
       const left=dx+px,right=dx+dw-px,top=dy+py,bottom=dy+dh-py;
@@ -460,12 +465,12 @@ async function buildCourtReferencePages(groups){
       if(detailed){
         const count=drawReferenceInternalDimensions(ctx,c,{left,right,top,bottom});
         ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";
-        const note=count?(data.ref?"Reference line: "+data.ref[1]+"  |  PDF p. "+data.ref[0]:"Project marking dimensions"):"Internal dimensions not available for this layout";
-        ctx.fillText(note,x+cellW/2,y+cellH-32,cellW-40);
+        const note=data.ref?"Reference line: "+data.ref[1]:count?"Project marking dimensions":"";
+        if(note)ctx.fillText(note,x+cellW/2,dy+dh+45,cellW-40);
       }
     }
     ctx.font="25px Arial";ctx.fillStyle="#667085";ctx.textAlign="center";
-    ctx.fillText("PDF reference diagrams retain source dimensions in metres; custom layouts show project dimensions. Not a certified setting-out drawing.",1754,2440,3268);
+    ctx.fillText("Internal dimensions in metres. Reference drawing only; not a certified setting-out drawing.",1754,2440,3268);
     pages.push(canvas);
   }
   return pages;
