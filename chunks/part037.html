@@ -489,16 +489,23 @@ async function buildCourtReferencePages(groups){
       const name=String(COURT_TYPES[c.type]?.name||c.name||c.type).toUpperCase();ctx.fillText(name,x+cellW/2,y+58,cellW-40);
       ctx.font="28px Arial";ctx.fillStyle="#475467";
       const type=c.type==="takraw"?"sepak_takraw":c.type;
-      const pdfRef=detailed&&!data.modified?BINA_PDF_COURT_REFERENCE[type]:null;
+      // Futsal technical reference is independent of adjustable project markings.
+      const futsalReference=type==="futsal"||type==="futsal_custom";
+      const pdfRef=detailed&&(futsalReference||!data.modified)?BINA_PDF_COURT_REFERENCE[futsalReference?"futsal":type]:null;
       if(pdfRef){
         // Anchor drawing directly below title, then anchor note to drawing bottom.
-        const maxW=cellW-60,maxH=Math.min(cellH-175,rows===1?1400:900);
+        const refTop=futsalReference?133:96;
+        if(futsalReference){
+          ctx.fillText(data.modified?"STANDARD MARKING - PROJECT MARKINGS MAY DIFFER":"STANDARD MARKING - NOT TO SCALE",x+cellW/2,y+98,cellW-40);
+        }
+        const maxW=cellW-60,maxH=Math.min(cellH-refTop-60,rows===1?1400:900);
         const k=Math.min(maxW/pdfRef[0],maxH/pdfRef[1]);
-        const refW=pdfRef[0]*k,refH=pdfRef[1]*k,refY=y+96;
-        const outerLabels=state.measurementUnit==="ft"?dims:null;
+        const refW=pdfRef[0]*k,refH=pdfRef[1]*k,refY=y+refTop;
+        // Outer labels are the project size; the technical diagram is a standard reference.
+        const outerLabels=futsalReference||state.measurementUnit==="ft"?dims:null;
         drawBinaPdfReference(ctx,pdfRef,x+(cellW-refW)/2,refY,refW,refH,outerLabels);
         ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";ctx.textBaseline="alphabetic";
-        ctx.fillText("Reference line: "+data.ref[1],x+cellW/2,refY+refH+45,cellW-40);
+        ctx.fillText("Reference line: "+(futsalReference?"8 cm":data.ref[1]),x+cellW/2,refY+refH+45,cellW-40);
         continue;
       }
       if(data.modified&&!isNominalMixedReference(c))ctx.fillText("CUSTOM / PROJECT LAYOUT",x+cellW/2,y+98);
