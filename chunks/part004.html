@@ -696,6 +696,14 @@ function standard20x44CourtFeet(court){
 }
 
 function formatCourtOuterDimension(meters,court,unit="m",decimals=3,space=false){
+  // Standard Volleyball: requested nominal imperial labels, metric geometry unchanged.
+  if(isFeetUnit(unit) && court?.type==="volleyball" &&
+     Math.abs(Number(court.w)-18)<1e-6 && Math.abs(Number(court.h)-9)<1e-6){
+    const value=Number(meters);
+    const gap=space ? " " : "";
+    if(Math.abs(value-18)<1e-6) return `59${gap}ft`;
+    if(Math.abs(value-9)<1e-6) return `29.5${gap}ft`;
+  }
   // Standard Netball uses nominal imperial labels; preserve metric geometry.
   if(isFeetUnit(unit) && court?.type==="netball" &&
      Math.abs(Number(court.w)-30.5)<1e-6 && Math.abs(Number(court.h)-15.25)<1e-6){
