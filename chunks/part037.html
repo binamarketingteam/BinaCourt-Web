@@ -195,7 +195,7 @@ function collectCourtReferenceLayouts(groups){
 function courtReferenceSource(c){
   const t=c.type==="takraw"?"sepak_takraw":c.type;
   const f=(n)=>formatLengthForUnit(n,state.measurementUnit==="ft"?"ft":"m",3,true);
-  const custom=t.includes("custom")||t==="half_basketball"||t==="custom"||t==="badmintonmix";
+  const custom=t.includes("custom")||t==="half_basketball"||t==="custom";
   const src={
     sepak_takraw:[2,"4 cm; centre line 2 cm",["Service offset "+f(2.45),"Centre distance "+f(4.25),"Service circle R "+f(.30),"Quarter-circle R "+f(.90)]],
     badminton:[3,"4 cm",["Long service "+f(.76),"Service interval "+f(3.96),"Short service "+f(1.98)]],
@@ -208,7 +208,10 @@ function courtReferenceSource(c){
     basketball:[10,"5 cm",["Key "+f(5.8)+" x "+f(4.9),"3-point R "+f(6.75),"Centre circle diameter "+f(3.6),"Free throw R "+f(1.8),"No-charge R "+f(1.25),"Basket offset "+f(1.575)]]
   };
   const ref=src[t],preset=COURT_TYPES[t];
-  const modified=custom||(!preset)|| (preset.mode==="fixed"&&(Math.abs(c.w-preset.w)>.001||Math.abs(c.h-preset.h)>.001)) || (t==="futsal"&&(Math.abs(futsalDDepthForCourt(c)-6)>.001||Math.abs(futsalDVerticalRadiusForCourt(c)-6)>.001||Math.abs(futsalCenterCircleRadiusForCourt(c)-3)>.001||c.h<16||c.w<25||c.w>42||c.h>25));
+  // Accept the existing nominal 44 ft x 20 ft equivalents (13.4112 x 6.096 m).
+  // Explicit custom types remain custom; do not mutate stored project dimensions.
+  const nominal44x20=standard20x44CourtFeet(c);
+  const modified=custom||(!preset)|| (preset.mode==="fixed"&&!nominal44x20&&(Math.abs(c.w-preset.w)>.001||Math.abs(c.h-preset.h)>.001)) || (t==="futsal"&&(Math.abs(futsalDDepthForCourt(c)-6)>.001||Math.abs(futsalDVerticalRadiusForCourt(c)-6)>.001||Math.abs(futsalCenterCircleRadiusForCourt(c)-3)>.001||c.h<16||c.w<25||c.w>42||c.h>25));
   return {ref,modified,notes:ref?ref[2]:[]};
 }
 function referenceCourtDimensions(c){
