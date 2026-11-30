@@ -226,6 +226,95 @@ async function referenceCourtImage(c){
   try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Court reference drawing failed"));img.src=url;});}
   finally{URL.revokeObjectURL(url);}
 }
+// Dimension arrows are drawn over the actual project geometry, not copied blindly from the reference PDF.
+function drawReferenceInternalDimensions(ctx,c,box){
+  const t=c.type==="takraw"?"sepak_takraw":c.type,W=c.w,H=c.h,m=.08,iw=W-2*m,ih=H-2*m,cx=W/2,cy=H/2;
+  const X=r=>m+iw*r,Y=r=>m+ih*r;
+  const px=x=>box.left+x/W*(box.right-box.left),py=y=>box.top+y/H*(box.bottom-box.top);
+  const units=state.measurementUnit==="ft"?"ft":"m";
+  const fmt=n=>formatLengthForUnit(n,units,2,true);
+  const visible=(...keys)=>keys.every(k=>courtLineVisible(c,k));
+  const drawn=[];
+  const fs=Math.max(24,Math.min(32,(box.right-box.left)*.026));
+  const ink="#15263b";
+  function arrow(x1,y1,x2,y2){
+    const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
+    if(len<1)return;
+    const ux=dx/len,uy=dy/len,a=Math.min(12,len*.28),b=a*.36;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.moveTo(x1+a*ux-b*uy,y1+a*uy+b*ux);ctx.lineTo(x1,y1);ctx.lineTo(x1+a*ux+b*uy,y1+a*uy-b*ux);
+    ctx.moveTo(x2-a*ux-b*uy,y2-a*uy+b*ux);ctx.lineTo(x2,y2);ctx.lineTo(x2-a*ux+b*uy,y2-a*uy-b*ux);
+    ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.stroke();
+  }
+  function label(text,x,y){
+    ctx.font="bold "+fs+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+    const width=ctx.measureText(text).width+12;
+    x=Math.max(box.left+width/2+5,Math.min(box.right-width/2-5,x));
+    y=Math.max(box.top+fs/2+5,Math.min(box.bottom-fs/2-5,y));
+    ctx.fillStyle="rgba(255,255,255,0.94)";ctx.fillRect(x-width/2,y-fs*.65,width,fs*1.3);
+    ctx.fillStyle=ink;ctx.fillText(text,x,y);
+  }
+  function dim(x1,y1,x2,y2,value,prefix="",offsetX=0,offsetY=-24){
+    if(![x1,y1,x2,y2,value].every(Number.isFinite)||value<=0)return;
+    const a=px(x1),b=py(y1),d=px(x2),e=py(y2);
+    arrow(a,b,d,e);
+    label(prefix+fmt(value),(a+d)/2+offsetX,(b+e)/2+offsetY);
+    drawn.push(value);
+  }
+  const h=(a,b,y,v=b-a)=>dim(a,y,b,y,v);
+  const v=(a,b,x,val=b-a)=>dim(x,a,x,b,val,"",46,0);
+  const radius=(x,y,r,angle=0)=>dim(x,y,x+r*Math.cos(angle),y+r*Math.sin(angle),r,"R ",0,-26);
+  ctx.save();
+  if(t==="pickleball"){
+    const nv=Math.min(2.1336,W/3),k=cx-nv;
+    if(visible("kitchenLeft")){h(0,k,H*.74,k);h(k,cx,H*.74,nv);}
+  }else if(t==="badminton"){
+    const short=cx-1.98;
+    if(visible("innerLeft"))h(0,.76,H*.77,.76);
+    if(visible("innerLeft","centerBox"))h(.76,short,H*.57,short-.76);
+    if(visible("centerBox"))h(short,cx,H*.77,1.98);
+  }else if(t==="volleyball"){
+    const a=X(.332);
+    if(visible("attackLeft"))h(0,a,H*.72,a);
+    if(visible("attackLeft","centerLine"))h(a,cx,H*.72,cx-a);
+  }else if(t==="netball"||t==="netball_custom"){
+    const std=t==="netball",third=std?W/3:X(.3339),r=std?4.9:ih*((.8046-.1962)/2),rr=std?.45:Math.min(iw*.0169,ih*.0339);
+    if(visible("transverseLeft"))h(0,third,H*.86,third);
+    if(visible("goalCircleLeft"))radius(std?0:m,std?cy:(Y(.1962)+Y(.8046))/2,r,-Math.PI/5);
+    if(visible("centerCircle"))dim(cx-rr,cy,cx+rr,cy,2*rr,"D ",0,-35);
+  }else if(t==="sepak_takraw"||t==="sepak_takraw_custom"){
+    const sc=t==="sepak_takraw"?1:Math.min(iw/(13.4-.16),ih/(6.1-.16)),off=t==="sepak_takraw"?2.45:iw*2.45/(13.4-.16),sx=m+off;
+    if(visible("serviceCircleLeft")){h(m,sx,cy,off);h(sx,cx,cy,cx-sx);v(m,cy,sx,cy-m);radius(sx,cy,.30*sc,Math.PI/3);}
+    if(visible("serveArcBottom"))dim(cx,H-m,cx,H-m-.90*sc,.90*sc,"R ",65,0);
+  }else if(t==="tennis"){
+    if(visible("singlesTop","singlesBottom"))v((H-8.23)/2,(H+8.23)/2,W*.88,8.23);
+    if(visible("serviceLeft"))h(cx-6.4,cx,H*.79,6.4);
+  }else if(t==="futsal"||t==="futsal_custom"){
+    const a=sharedGoalAreaGeometry(c,m),d=a.solidR*a.depthFactor,r=futsalCenterCircleRadiusForCourt(c),corner=t==="futsal"?.50:Math.max(.30,Math.min(.50,.50*a.scale));
+    if(visible("dLeft")){h(a.x0,a.x0+d,cy,d);dim(a.x0,a.gpTop,a.x0,a.gpTop-a.solidR,a.solidR,"R ",52,0);}
+    if(visible("centerCircle"))dim(cx-r,cy,cx+r,cy,2*r,"D ",0,-24);
+    if(t==="futsal"&&visible("penalty10Right"))h(a.x1-10,a.x1,cy,10);
+    if(t==="futsal"&&visible("penalty6Right"))h(a.x1-6,a.x1,H*.73,6);
+    if(visible("cornerBottomLeft"))dim(a.x0,a.y1,a.x0+corner,a.y1,corner,"R ",44,-35);
+  }else if(t==="handball"||t==="handball_custom"){
+    const a=sharedGoalAreaGeometry(c,m),d=a.solidR*a.depthFactor,fd=a.dashR*a.depthFactor,adj=t==="handball_custom"?a.solidR*(a.depthFactor-1):0;
+    if(visible("goalAreaLeft"))h(a.x0,a.x0+d,cy,d);
+    if(visible("freeThrowLeft"))h(a.x0,a.x0+fd,H*.68,fd);
+    if(visible("mark4Right"))h(a.x1-a.mark4-adj,a.x1,cy,a.mark4+adj);
+    if(visible("mark7Right"))h(a.x1-a.mark7-adj,a.x1,H*.70,a.mark7+adj);
+    if(t==="handball"&&visible("substitutionLeft"))h(cx-4.5,cx,H*.88,4.5);
+  }else if(t==="basketball"||t==="basketball_custom"||t==="half_basketball"){
+    const half=t==="half_basketball",bg=half?{keyDepth:5.8,keyHalfHeight:2.45,hoopOffset:1.575,freeThrowR:1.8,restrictedR:1.25,centerR:1.8}:basketballGeometry(c,t==="basketball"?0:m);
+    if(visible("keyLeft")){h(0,bg.keyDepth,cy-bg.keyHalfHeight,bg.keyDepth);v(cy-bg.keyHalfHeight,cy+bg.keyHalfHeight,bg.keyDepth,2*bg.keyHalfHeight);}
+    if(!half&&visible("centerCircle"))dim(cx-bg.centerR,cy,cx+bg.centerR,cy,2*bg.centerR,"D ",0,-28);
+    if(visible("freeThrowSolidLeft"))radius(bg.keyDepth,cy,bg.freeThrowR,Math.PI/5);
+    if(visible("restrictedLeft"))radius(bg.hoopOffset,cy,bg.restrictedR,-Math.PI/4);
+    if(t==="basketball"&&visible("threePointRight"))radius(W-bg.hoopOffset,cy,6.75,Math.PI*.78);
+  }
+  ctx.restore();
+  return drawn.length;
+}
+
 function referencePageBatches(courts,limit){
   const pages=[];
   for(let i=0;i<courts.length;){
@@ -253,7 +342,7 @@ async function buildCourtReferencePages(groups){
       const name=String(COURT_TYPES[c.type]?.name||c.name||c.type).toUpperCase();ctx.fillText(name,x+cellW/2,y+58,cellW-40);
       ctx.font="28px Arial";ctx.fillStyle="#475467";ctx.fillText(data.modified?"CUSTOM / PROJECT LAYOUT":"PROJECT LAYOUT",x+cellW/2,y+98);
       const img=await referenceCourtImage(c);
-      const spaceBelow=detailed?190:55;
+      const spaceBelow=detailed?75:55;
       const dwMax=cellW-185,dhMax=cellH-180-spaceBelow;
       const scale=Math.min(dwMax/img.width,dhMax/img.height);
       const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+155+(dhMax-dh)/2;
@@ -266,20 +355,14 @@ async function buildCourtReferencePages(groups){
       ctx.fillStyle="#172033";ctx.font="bold 32px Arial";ctx.textAlign="center";ctx.fillText(dims[0],(left+right)/2,ly-10);
       ctx.save();ctx.translate(lx-10,(top+bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(dims[1],0,0);ctx.restore();
       if(detailed){
-        const ty=y+cellH-152;
-        ctx.fillStyle="#344054";ctx.font="bold 27px Arial";ctx.fillText(data.ref?(data.modified?"Project details / PDF reference":"PDF marking reference (p. "+data.ref[0]+")"):"Custom marking - no matching PDF reference",x+cellW/2,ty,cellW-36);
-        ctx.font="26px Arial";
-        if(data.ref){
-          let notes=data.notes.slice();if(data.modified&&c.type!=="futsal")notes=[];
-          const pairs=[];for(let n=0;n<notes.length;n+=2)pairs.push(notes.slice(n,n+2).join("   |   "));
-          pairs.slice(0,3).forEach((s,j)=>ctx.fillText(s,x+cellW/2,ty+35+j*30,cellW-40));
-          if(!data.modified)ctx.fillText("Reference line: "+data.ref[1],x+cellW/2,ty+130,cellW-40);
-          else if(c.type!=="futsal")ctx.fillText("Internal dimensions require separate verification.",x+cellW/2,ty+43,cellW-40);
-        }else ctx.fillText("Overall dimensions shown; internal dimensions not verified.",x+cellW/2,ty+43,cellW-40);
+        const count=drawReferenceInternalDimensions(ctx,c,{left,right,top,bottom});
+        ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";
+        const note=count?(data.ref?"Reference line: "+data.ref[1]+"  |  PDF p. "+data.ref[0]:"Project marking dimensions"):"Internal dimensions not available for this layout";
+        ctx.fillText(note,x+cellW/2,y+cellH-32,cellW-40);
       }
     }
     ctx.font="25px Arial";ctx.fillStyle="#667085";ctx.textAlign="center";
-    ctx.fillText("Project geometry shown; marking reference from Bina Paint Sports Court Dimensions & Details. Not a certified setting-out drawing.",1754,2440,3268);
+    ctx.fillText("Dimensions follow project geometry; line specification from Bina Paint reference PDF. Not a certified setting-out drawing.",1754,2440,3268);
     pages.push(canvas);
   }
   return pages;
