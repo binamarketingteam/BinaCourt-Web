@@ -281,6 +281,44 @@ function addProjectOption(){
   commitHistory();
 }
 
+function addBlankProjectPage(){
+  ensureOptionGroups();
+  ensureOptionPages();
+  saveCurrentGroupToStore();
+
+  const source=state.optionPages[state.projectOption-1];
+  const blank=normalizeOptionData({
+    ...makeBlankOptionData(source),
+    siteSizeMode:"manual",
+    siteDimensionUnits:cloneData(source.siteDimensionUnits || {w:"m",h:"m"}),
+    siteShapeMode:"custom",
+    sitePolygon:[],
+    siteAreas:[],
+    activeSiteAreaId:null,
+    nextSiteAreaId:1,
+    lineAnnotations:[],
+    nextLineId:1,
+    artworkLayerOrder:[],
+    walkwayConstraints:{},
+    walkwayDisplayUnits:{},
+    walkwayRoundCorners:false
+  });
+  state.optionPages.push(blank);
+  state.projectOption=state.optionPages.length;
+  currentOptionGroup().currentOption=state.projectOption;
+  applyOptionData(cloneData(blank));
+  clearCourtSelection();
+  customSiteDrawing=false;
+  customSiteDraft=[];
+  customSitePreviewPoint=null;
+  customSiteShiftAxisLock=null;
+  saveCurrentGroupToStore();
+
+  syncProjectInputs();
+  render({preserveStagePosition:false});
+  commitHistory();
+}
+
 function deleteProjectOption(){
   ensureOptionGroups();
   ensureOptionPages();
