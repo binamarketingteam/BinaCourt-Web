@@ -409,7 +409,7 @@
   .project-bar.is-collapsed .project-bar-toggle .collapse-icon{transform:rotate(180deg)}
   .project-bar-main{
     display:grid;
-    grid-template-columns:minmax(220px,2fr) minmax(220px,1.6fr) minmax(120px,.8fr) auto;
+    grid-template-columns:minmax(200px,1.5fr) minmax(240px,1.2fr) minmax(280px,1.3fr) auto;
     gap:9px;
     align-items:start;
   }
@@ -419,6 +419,12 @@
   .group-inline-control select,
   .group-inline-control input,
   .option-inline-control select{flex:1;min-width:0}
+  #projectBar .option-inline-control{display:grid;grid-template-columns:minmax(0,1fr) 38px 38px;gap:6px;align-items:center}
+  #projectBar #projectOption{width:100%;min-width:0;text-overflow:ellipsis}
+  #projectBar .option-extra-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;grid-column:1/-1;min-width:0}
+  #projectBar #addBlankProjectPage{width:auto!important;min-width:0!important;height:34px!important;padding:0 10px!important;font-size:11px!important;white-space:nowrap;flex:0 0 auto}
+  #projectBar .option-extra-actions .bcStdOptBtn{height:34px!important;font-size:11px!important;flex:0 0 auto}
+  #projectBar .option-inline-control .project-mini-action:not(#addBlankProjectPage){flex-shrink:0}
   .group-inline-edit-btn,
   .project-mini-action{
     width:38px!important;
@@ -711,13 +717,14 @@
     letter-spacing:.02em;
   }
 
-  @media(max-width:1180px){
-    .project-bar-main{grid-template-columns:1.5fr 1.4fr .8fr}
+  @media(max-width:1500px){
+    .project-bar-main{grid-template-columns:minmax(0,1.5fr) minmax(0,1.4fr) minmax(260px,1.2fr)}
     .project-bar-actions{grid-column:1/-1;justify-content:flex-start;margin-top:0}
   }
   @media(max-width:900px){
     .project-bar{position:relative;padding:9px 12px}
-    .project-bar-main{grid-template-columns:1fr 1fr}
+    .project-bar-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    #projectBar .project-option-field{grid-column:1/-1}
     .project-bar-actions{grid-column:1/-1;margin-top:0}
     .sidebar{max-height:none;padding:10px}
     .workspace > .toolbar{top:8px}
@@ -1130,13 +1137,15 @@
       </div>
     </div>
 
-    <div class="project-bar-field">
+    <div class="project-bar-field project-option-field">
       <label for="projectOption">Option / Page</label>
       <div class="option-inline-control">
         <select id="projectOption"></select>
         <button id="addProjectOption" class="project-mini-action add" type="button" title="Tambah Option" aria-label="Tambah Option">＋</button>
-        <button id="addBlankProjectPage" class="project-mini-action add" type="button" title="Tambah page kosong (tanpa salin drawing)" aria-label="Tambah page kosong" style="width:auto;min-width:max-content;padding:0 7px;font-size:11px;white-space:nowrap">＋ Blank Page</button>
-        <button id="deleteProjectOption" class="project-mini-action remove" type="button" title="Buang Option" aria-label="Buang Option">−</button>
+        <button id="deleteProjectOption" class="project-mini-action remove" type="button" title="Buang Option atau Page" aria-label="Buang Option atau Page">−</button>
+        <div class="option-extra-actions">
+          <button id="addBlankProjectPage" class="project-mini-action add" type="button" title="Tambah page kosong (tanpa salin drawing)" aria-label="Tambah page kosong">＋ Blank Page</button>
+        </div>
       </div>
     </div>
 

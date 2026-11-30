@@ -141,7 +141,7 @@ function labelForOptionData(opt,index){
 }
 
 function inject(){
-  const control=document.querySelector(".option-inline-control");
+  const control=document.querySelector(".option-extra-actions");
   if(!control||$("bcGenerateStdOptions"))return;
   const b=document.createElement("button");
   b.id="bcGenerateStdOptions";
@@ -154,7 +154,7 @@ function inject(){
 }
 
 async function init(){
-  for(let i=0;i<120&&(typeof state==="undefined"||!document.querySelector(".option-inline-control"));i++){
+  for(let i=0;i<120&&(typeof state==="undefined"||!document.querySelector(".option-extra-actions"));i++){
     await new Promise(r=>setTimeout(r,50));
   }
   inject();
