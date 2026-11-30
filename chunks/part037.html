@@ -164,3 +164,124 @@ async function init(){
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
 </script>
+<script>
+// Court reference appendix. Source: Bina Paint SPORTS COURT DIMENSIONS & DETAILS, pp. 2-10.
+// The existing court geometry is drawn without changing project state or selected colours.
+function syncCourtReferenceSettings(){
+  const enabled=state.courtReferenceEnabled!==false;
+  const limit=Math.min(4,Math.max(1,Math.floor(Number(state.courtReferenceLimit)||4)));
+  const mode=state.courtReferenceMode==="overall"?"overall":"detailed";
+  if($("includeCourtReference")) $("includeCourtReference").checked=enabled;
+  if($("courtReferenceLimit")) {$("courtReferenceLimit").value=String(limit);$("courtReferenceLimit").disabled=!enabled;}
+  if($("courtReferenceMode")) {$("courtReferenceMode").value=mode;$("courtReferenceMode").disabled=!enabled;}
+}
+function collectCourtReferenceLayouts(groups){
+  const unique=new Map();
+  for(const group of groups||[]) for(const page of group.optionPages||[]){
+    if(page.pageKind==="blank") continue;
+    for(const item of page.courts||[]){
+      if(item.hidden || !Number.isFinite(Number(item.w)) || !Number.isFinite(Number(item.h)) || Number(item.w)<=0 || Number(item.h)<=0) continue;
+      const c=normalizeCourt(cloneData(item));
+      c.w=Number(c.w);c.h=Number(c.h);
+      const visibility=Object.entries(c.lineVisibility||{}).filter(([,v])=>v===false).map(([k])=>k).sort();
+      const type=c.type==="takraw"?"sepak_takraw":c.type;
+      const key=JSON.stringify([type,+c.w.toFixed(6),+c.h.toFixed(6),visibility,c.showNet!==false,!!c.showHalfCenterCircle,
+        type==="futsal"?[futsalDDepthForCourt(c),futsalDVerticalRadiusForCourt(c),futsalCenterCircleRadiusForCourt(c)]:null]);
+      if(!unique.has(key)) unique.set(key,c);
+    }
+  }
+  return [...unique.values()];
+}
+function courtReferenceSource(c){
+  const t=c.type==="takraw"?"sepak_takraw":c.type;
+  const f=(n)=>formatLengthForUnit(n,state.measurementUnit==="ft"?"ft":"m",3,true);
+  const custom=t.includes("custom")||t==="half_basketball"||t==="custom"||t==="badmintonmix";
+  const src={
+    sepak_takraw:[2,"4 cm; centre line 2 cm",["Service offset "+f(2.45),"Centre distance "+f(4.25),"Service circle R "+f(.30),"Quarter-circle R "+f(.90)]],
+    badminton:[3,"4 cm",["Long service "+f(.76),"Service interval "+f(3.96),"Short service "+f(1.98)]],
+    volleyball:[4,"5 cm",["Back zone "+f(6),"Attack line to centre "+f(3)]],
+    netball:[5,"5 cm",["Goal circle R "+f(4.9),"Centre circle diameter "+f(.9),"Third (PDF) "+f(10.14)]],
+    tennis:[6,"2.5-5 cm; baseline up to 10 cm",["Singles width "+f(8.23),"Service line to net "+f(6.4)]],
+    pickleball:[7,"5.08 cm",["Service area length "+f(4.57),"Non-volley zone "+f(2.13)]],
+    handball:[8,"5 cm; goal line 8 cm",["Goal area "+f(6),"Free throw "+f(9),"Penalty "+f(7),"Goalkeeper line "+f(4),"Substitution "+f(4.5)]],
+    futsal:[9,"8 cm",["D depth "+f(futsalDDepthForCourt(c)),"D radius "+f(futsalDVerticalRadiusForCourt(c)),"Centre circle diameter "+f(2*futsalCenterCircleRadiusForCourt(c)),"Penalty "+f(6)+" / "+f(10),"Corner radius (PDF) "+f(.25)]],
+    basketball:[10,"5 cm",["Key "+f(5.8)+" x "+f(4.9),"3-point R "+f(6.75),"Centre circle diameter "+f(3.6),"Free throw R "+f(1.8),"No-charge R "+f(1.25),"Basket offset "+f(1.575)]]
+  };
+  const ref=src[t],preset=COURT_TYPES[t];
+  const modified=custom||(!preset)|| (preset.mode==="fixed"&&(Math.abs(c.w-preset.w)>.001||Math.abs(c.h-preset.h)>.001)) || (t==="futsal"&&(Math.abs(futsalDDepthForCourt(c)-6)>.001||Math.abs(futsalDVerticalRadiusForCourt(c)-6)>.001||Math.abs(futsalCenterCircleRadiusForCourt(c)-3)>.001||c.h<16||c.w<25||c.w>42||c.h>25));
+  return {ref,modified,notes:ref?ref[2]:[]};
+}
+function referenceCourtDimensions(c){
+  const unit=state.measurementUnit==="ft"?"ft":"m";
+  return [formatCourtOuterDimension(c.w,c,unit,3,true),formatCourtOuterDimension(c.h,c,unit,3,true)];
+}
+async function referenceCourtImage(c){
+  const copy=cloneData(c);copy.line="#ffffff";copy.fill="#818588";copy.lineOnly=false;
+  const pad=Math.max(.48,Math.min(copy.w,copy.h)*.045);
+  const root=ns("svg",{xmlns:"http://www.w3.org/2000/svg",viewBox:`${-pad} ${-pad} ${copy.w+2*pad} ${copy.h+2*pad}`,width:1800,height:Math.max(1,Math.round(1800*(copy.h+2*pad)/(copy.w+2*pad)))});
+  root.appendChild(ns("rect",{x:0,y:0,width:copy.w,height:copy.h,fill:"#818588"}));
+  const g=ns("g",{});drawMarkings(g,copy);applyCourtLineVisibility(g,copy);drawStandardBasketballBackboardAndRing(g,copy);root.appendChild(g);
+  if(copy.showNet!==false)drawCourtCenterNet(root,copy);
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:"image/svg+xml;charset=utf-8"}));
+  try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Court reference drawing failed"));img.src=url;});}
+  finally{URL.revokeObjectURL(url);}
+}
+function referencePageBatches(courts,limit){
+  const pages=[];
+  for(let i=0;i<courts.length;){
+    const group=courts.slice(i,i+limit);pages.push(group);i+=group.length;
+  }
+  return pages;
+}
+async function buildCourtReferencePages(groups){
+  if(state.courtReferenceEnabled===false)return [];
+  const limit=Math.min(4,Math.max(1,Math.floor(Number(state.courtReferenceLimit)||4)));
+  const detailed=state.courtReferenceMode!=="overall";
+  const batches=referencePageBatches(collectCourtReferenceLayouts(groups),limit);
+  const pages=[];
+  for(let pi=0;pi<batches.length;pi++){
+    const batch=batches[pi],canvas=document.createElement("canvas");canvas.width=3508;canvas.height=2480;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,3508,2480);
+    ctx.fillStyle="#172033";ctx.textAlign="center";ctx.font="bold 60px Arial";ctx.fillText("COURT DIMENSION REFERENCE",1754,125);
+    ctx.font="30px Arial";ctx.fillStyle="#475467";ctx.fillText((state.projectTitle||"BinaCourt Project")+"  |  "+(pi+1)+"/"+batches.length,1754,182);
+    ctx.strokeStyle="#344054";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(120,220);ctx.lineTo(3388,220);ctx.stroke();
+    const cols=batch.length===1?1:2,rows=batch.length<=2?1:2,cellW=(3268-60*(cols-1))/cols,cellH=(2080-65*(rows-1))/rows;
+    for(let i=0;i<batch.length;i++){
+      const c=batch[i],col=i%cols,row=Math.floor(i/cols),x=batch.length===3&&i===2?(3508-cellW)/2:120+col*(cellW+60),y=255+row*(cellH+65);
+      const data=courtReferenceSource(c),dims=referenceCourtDimensions(c);
+      ctx.textAlign="center";ctx.fillStyle="#172033";ctx.font="bold 44px Arial";
+      const name=String(COURT_TYPES[c.type]?.name||c.name||c.type).toUpperCase();ctx.fillText(name,x+cellW/2,y+58,cellW-40);
+      ctx.font="28px Arial";ctx.fillStyle="#475467";ctx.fillText(data.modified?"CUSTOM / PROJECT LAYOUT":"PROJECT LAYOUT",x+cellW/2,y+98);
+      const img=await referenceCourtImage(c);
+      const spaceBelow=detailed?190:55;
+      const dwMax=cellW-185,dhMax=cellH-180-spaceBelow;
+      const scale=Math.min(dwMax/img.width,dhMax/img.height);
+      const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+155+(dhMax-dh)/2;
+      ctx.drawImage(img,dx,dy,dw,dh);
+      const pad=Math.max(.48,Math.min(c.w,c.h)*.045),px=dw*pad/(c.w+2*pad),py=dh*pad/(c.h+2*pad);
+      const left=dx+px,right=dx+dw-px,top=dy+py,bottom=dy+dh-py;
+      ctx.strokeStyle="#344054";ctx.lineWidth=3;
+      function segment(a,b,d,e){ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(d,e);ctx.stroke();}
+      const ly=top-32,lx=left-34;segment(left,ly,right,ly);segment(left,ly-11,left,ly+11);segment(right,ly-11,right,ly+11);segment(lx,top,lx,bottom);segment(lx-11,top,lx+11,top);segment(lx-11,bottom,lx+11,bottom);
+      ctx.fillStyle="#172033";ctx.font="bold 32px Arial";ctx.textAlign="center";ctx.fillText(dims[0],(left+right)/2,ly-10);
+      ctx.save();ctx.translate(lx-10,(top+bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(dims[1],0,0);ctx.restore();
+      if(detailed){
+        const ty=y+cellH-152;
+        ctx.fillStyle="#344054";ctx.font="bold 27px Arial";ctx.fillText(data.ref?(data.modified?"Project details / PDF reference":"PDF marking reference (p. "+data.ref[0]+")"):"Custom marking - no matching PDF reference",x+cellW/2,ty,cellW-36);
+        ctx.font="26px Arial";
+        if(data.ref){
+          let notes=data.notes.slice();if(data.modified&&c.type!=="futsal")notes=[];
+          const pairs=[];for(let n=0;n<notes.length;n+=2)pairs.push(notes.slice(n,n+2).join("   |   "));
+          pairs.slice(0,3).forEach((s,j)=>ctx.fillText(s,x+cellW/2,ty+35+j*30,cellW-40));
+          if(!data.modified)ctx.fillText("Reference line: "+data.ref[1],x+cellW/2,ty+130,cellW-40);
+          else if(c.type!=="futsal")ctx.fillText("Internal dimensions require separate verification.",x+cellW/2,ty+43,cellW-40);
+        }else ctx.fillText("Overall dimensions shown; internal dimensions not verified.",x+cellW/2,ty+43,cellW-40);
+      }
+    }
+    ctx.font="25px Arial";ctx.fillStyle="#667085";ctx.textAlign="center";
+    ctx.fillText("Project geometry shown; marking reference from Bina Paint Sports Court Dimensions & Details. Not a certified setting-out drawing.",1754,2440,3268);
+    pages.push(canvas);
+  }
+  return pages;
+}
+</script>

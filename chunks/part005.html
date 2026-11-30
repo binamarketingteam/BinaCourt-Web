@@ -492,6 +492,7 @@ function syncProjectInputs(){
   updateOptionControls();
   state.pdfPageOrder=normalizePdfPageOrder(state.pdfPageOrder);
   if($("pdfPageOrder")) $("pdfPageOrder").value=state.pdfPageOrder;
+  if(typeof syncCourtReferenceSettings==="function") syncCourtReferenceSettings();
   updatePdfPageOrderHint();
   $("siteW").value=formatLengthInput(state.siteW);
   $("siteH").value=formatLengthInput(state.siteH);

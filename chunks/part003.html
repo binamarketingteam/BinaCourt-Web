@@ -25,6 +25,15 @@
                 <option value="group_first">Kumpulan dahulu — habiskan semua option setiap kumpulan</option>
               </select>
               <div id="pdfPageOrderHint" class="hint" style="margin-top:6px"></div>
+              <div style="border-top:1px solid #d0d5dd;margin-top:12px;padding-top:10px">
+                <strong style="font-size:12px">Court Dimension Reference</strong>
+                <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="checkbox" id="includeCourtReference" checked style="width:auto;height:auto"> Include reference pages in PDF</label>
+                <label for="courtReferenceLimit">Maximum courts per page</label>
+                <select id="courtReferenceLimit"><option value="1">1 court</option><option value="2">2 courts</option><option value="3">3 courts</option><option value="4" selected>4 courts (Auto layout)</option></select>
+                <label for="courtReferenceMode" style="margin-top:8px">Dimension mode</label>
+                <select id="courtReferenceMode"><option value="overall">Overall Dimensions</option><option value="detailed" selected>Detailed Dimensions</option></select>
+                <div class="hint">A3 landscape, unique court layouts, appended after all existing pages. Detailed reference values follow the supplied Bina Paint document.</div>
+              </div>
             </div>
           </details>
           <div class="top-export-menu-note">Export diletakkan di kanan atas supaya lebih cepat dicapai, sama konsep seperti toolbar Canva.</div>
