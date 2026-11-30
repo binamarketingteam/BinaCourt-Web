@@ -201,10 +201,11 @@ async function renderClientPreview(token){
   const pageHost=$("bcClientPages");let selected=null;
   for(let i=0;i<pages.length;i++){
     const p=pages[i];state.projectGroup=p.groupIndex;state.projectOption=p.optionNumber;applyOptionData(cloneData(p.optionData));render({preserveStagePosition:false});
-    const base=await svgToCanvas(1000),canvas=await buildDrawingExportCanvas(base,p.groupName,p.optionNumber),url=canvas.toDataURL("image/jpeg",0.72);
+    const base=await svgToCanvas(1000),canvas=p.isBlank?buildBlankPageCanvas(base):await buildDrawingExportCanvas(base,p.groupName,p.displayNumber),url=canvas.toDataURL("image/jpeg",0.72);
     const card=document.createElement("label");card.className="bcClientPage";card.dataset.group=p.groupIndex;card.dataset.option=p.optionNumber;
-    card.innerHTML='<img alt="'+esc(p.groupName)+' Option '+p.optionNumber+'" src="'+url+'"><div class="bcClientPageFoot"><b>'+esc(p.groupName)+' — Option '+p.optionNumber+'</b><span class="bcClientChoose"><input type="radio" name="bcClientOption"> Choose</span></div>';
-    card.querySelector("input").onchange=()=>{selected={group:p.groupIndex,option:p.optionNumber,label:p.groupName+" — Option "+p.optionNumber};document.querySelectorAll(".bcClientPage").forEach(x=>x.classList.toggle("selected",x===card));$("bcClientSelected").value=selected.label};
+    const pageLabel=p.isBlank?"Blank Page "+p.displayNumber:p.groupName+" — Option "+p.displayNumber;
+    card.innerHTML='<img alt="'+esc(pageLabel)+'" src="'+url+'"><div class="bcClientPageFoot"><b>'+esc(pageLabel)+'</b>'+(p.isBlank?'':'<span class="bcClientChoose"><input type="radio" name="bcClientOption"> Choose</span>')+'</div>';
+    if(!p.isBlank) card.querySelector("input").onchange=()=>{selected={group:p.groupIndex,option:p.optionNumber,label:pageLabel};document.querySelectorAll(".bcClientPage").forEach(x=>x.classList.toggle("selected",x===card));$("bcClientSelected").value=selected.label};
     pageHost.appendChild(card);
   }
   if(res.decision!=="pending"){

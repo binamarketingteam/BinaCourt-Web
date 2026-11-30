@@ -3,6 +3,7 @@
 function captureCurrentOptionData(){
   syncActiveSiteAreaFromLegacy();
   return {
+    pageKind:state.pageKind==="blank" ? "blank" : "option",
     siteW:state.siteW,
     siteH:state.siteH,
     siteSizeMode:normalizeSiteSizeMode(state.siteSizeMode),
@@ -86,6 +87,7 @@ function normalizeOptionData(option){
   );
 
   return {
+    pageKind:data.pageKind==="blank" ? "blank" : "option",
     siteW:Math.max(5,parseFloat(data.siteW ?? state.siteW) || 40),
     siteH:Math.max(5,parseFloat(data.siteH ?? state.siteH) || 40),
     siteSizeMode:normalizeSiteSizeMode(data.siteSizeMode ?? state.siteSizeMode),
@@ -177,6 +179,7 @@ function saveCurrentOptionToStore(){
 function applyOptionData(optionData){
   const data=normalizeOptionData(optionData);
 
+  state.pageKind=data.pageKind;
   state.siteW=data.siteW;
   state.siteH=data.siteH;
   state.siteSizeMode=normalizeSiteSizeMode(data.siteSizeMode);
@@ -229,18 +232,34 @@ function updateOptionControls(){
   const currentValue=String(state.projectOption);
   select.innerHTML="";
 
-  state.optionPages.forEach((_,index)=>{
+  const options=document.createElement("optgroup"),blanks=document.createElement("optgroup");
+  options.label="Colour Options";blanks.label="Blank Pages";
+  let optionCount=0, blankCount=0;
+  state.optionPages.forEach((page,index)=>{
     const option=document.createElement("option");
     option.value=String(index+1);
-    option.textContent=window.BinaCourtStandardOptions?.labelForOptionData?.(state.optionPages[index],index+1) || `Option ${index+1}`;
-    select.appendChild(option);
+    if(page.pageKind==="blank"){
+      option.textContent=`Blank Page ${++blankCount}`;
+      blanks.appendChild(option);
+    }else{
+      const number=++optionCount;
+      option.textContent=window.BinaCourtStandardOptions?.labelForOptionData?.(page,number) || `Option ${number}`;
+      options.appendChild(option);
+    }
   });
+  if(options.children.length) select.appendChild(options);
+  if(blanks.children.length) select.appendChild(blanks);
+  const isBlank=state.optionPages[state.projectOption-1]?.pageKind==="blank";
+  const addButton=$("addProjectOption");
+  if(addButton) addButton.disabled=isBlank;
+  const generateButton=$("bcGenerateStdOptions");
+  if(generateButton) generateButton.disabled=isBlank;
 
   select.value=currentValue;
 
   const deleteButton=$("deleteProjectOption");
   if(deleteButton){
-    deleteButton.disabled=state.optionPages.length<=1;
+    deleteButton.disabled=isBlank ? state.optionPages.length<=1 : optionCount<=1;
   }
 }
 
@@ -266,6 +285,7 @@ function switchProjectOption(optionNo){
 function addProjectOption(){
   ensureOptionGroups();
   ensureOptionPages();
+  if(state.pageKind==="blank") return;
   saveCurrentGroupToStore();
 
   const source=cloneData(state.optionPages[state.projectOption-1]);
@@ -289,6 +309,7 @@ function addBlankProjectPage(){
   const source=state.optionPages[state.projectOption-1];
   const blank=normalizeOptionData({
     ...makeBlankOptionData(source),
+    pageKind:"blank",
     siteSizeMode:"manual",
     siteDimensionUnits:cloneData(source.siteDimensionUnits || {w:"m",h:"m"}),
     siteShapeMode:"custom",
@@ -323,14 +344,18 @@ function deleteProjectOption(){
   ensureOptionGroups();
   ensureOptionPages();
 
-  if(state.optionPages.length<=1){
+  const isBlank=state.optionPages[state.projectOption-1]?.pageKind==="blank";
+  const optionCount=state.optionPages.filter(page=>page.pageKind!=="blank").length;
+  if(state.optionPages.length<=1 || (!isBlank && optionCount<=1)){
     alert("Sekurang-kurangnya satu Option perlu dikekalkan.");
     return;
   }
 
   const optionNo=state.projectOption;
 
-  if(!confirm(`Padam Option ${optionNo}?`)){
+  const pageType=isBlank ? "Blank Page" : "Option";
+  const displayNo=state.optionPages.slice(0,optionNo).filter(page=>(page.pageKind==="blank")===isBlank).length;
+  if(!confirm(`Padam ${pageType} ${displayNo}?`)){
     return;
   }
 
@@ -415,38 +440,27 @@ function updatePdfPageOrderHint(){
 
 function buildPdfPageSequence(optionGroups,order=state.pdfPageOrder){
   const groups=Array.isArray(optionGroups) ? optionGroups : [];
-  const pages=[];
+  const pages=[],extra=[];
   const mode=normalizePdfPageOrder(order);
-
-  if(mode==="group_first"){
-    groups.forEach((group,groupIndex)=>{
-      (group.optionPages || []).forEach((optionData,optionIndex)=>{
-        if(!optionData) return;
-        pages.push({
-          groupIndex:groupIndex+1,
-          groupName:group.name || defaultGroupName(groupIndex),
-          optionNumber:optionIndex+1,
-          optionData
-        });
-      });
-    });
-    return pages;
-  }
-
-  const maxOptions=groups.reduce((max,group)=>Math.max(max,(group.optionPages || []).length),0);
-  for(let optionIndex=0;optionIndex<maxOptions;optionIndex++){
-    groups.forEach((group,groupIndex)=>{
-      const optionData=(group.optionPages || [])[optionIndex];
+  const regular=groups.map((group,groupIndex)=>{
+    let optionCount=0,blankCount=0;
+    const options=[];
+    (group.optionPages || []).forEach((optionData,physicalIndex)=>{
       if(!optionData) return;
-      pages.push({
-        groupIndex:groupIndex+1,
-        groupName:group.name || defaultGroupName(groupIndex),
-        optionNumber:optionIndex+1,
-        optionData
-      });
+      const blank=optionData.pageKind==="blank";
+      const info={groupIndex:groupIndex+1,groupName:group.name || defaultGroupName(groupIndex),
+        optionNumber:physicalIndex+1,displayNumber:blank ? ++blankCount : ++optionCount,isBlank:blank,optionData};
+      (blank ? extra : options).push(info);
     });
+    return options;
+  });
+  if(mode==="group_first"){
+    regular.forEach(options=>pages.push(...options));
+  }else{
+    const maxOptions=regular.reduce((max,options)=>Math.max(max,options.length),0);
+    for(let i=0;i<maxOptions;i++) regular.forEach(options=>{if(options[i]) pages.push(options[i]);});
   }
-  return pages;
+  return pages.concat(extra);
 }
 
 function syncProjectInputs(){

@@ -91,6 +91,7 @@ function showToast(){
 
 function generateStandardOptions(){
   if(typeof state==="undefined")return alert("Designer belum tersedia.");
+  if(state.pageKind==="blank")return alert("Pilih Colour Option untuk menjana standard options.");
   if(!Array.isArray(state.courts)||!state.courts.length){
     return alert("Belum ada court dalam artwork ini.");
   }
@@ -98,7 +99,7 @@ function generateStandardOptions(){
   if(typeof ensureOptionGroups==="function")ensureOptionGroups();
   if(typeof ensureOptionPages==="function")ensureOptionPages();
 
-  const existing=Array.isArray(state.optionPages)?state.optionPages.length:0;
+  const existing=Array.isArray(state.optionPages)?state.optionPages.filter(p=>p.pageKind!=="blank").length:0;
   if(existing>1){
     const ok=confirm(
       "Group ini sudah mempunyai "+existing+" option.\n\n"+
@@ -108,7 +109,7 @@ function generateStandardOptions(){
   }
 
   const base=currentBaseOption();
-  const pages=SCHEMES.map(s=>applySchemeToOption(base,s));
+  const pages=SCHEMES.map(s=>applySchemeToOption(base,s)).concat((state.optionPages||[]).filter(p=>p.pageKind==="blank").map(clone));
 
   state.optionPages=clone(pages);
   state.projectOption=1;
