@@ -215,12 +215,51 @@ function referenceCourtDimensions(c){
   const unit=state.measurementUnit==="ft"?"ft":"m";
   return [formatCourtOuterDimension(c.w,c,unit,3,true),formatCourtOuterDimension(c.h,c,unit,3,true)];
 }
+function isNominalMixedReference(c){
+  return c.type==="badmintonmix" && Math.abs(Number(c.w)-13.4)<.02 && Math.abs(Number(c.h)-6.1)<.02;
+}
+function mixedReferenceGeometry(c){
+  // Reference geometry only: combine the two original technical sheets (pp. 2-3).
+  // Never change the project's existing multipurpose court artwork.
+  const standard=isNominalMixedReference(c);
+  const w=standard?13.4:Number(c.w),h=standard?6.1:Number(c.h);
+  const sx=w/13.4,sy=h/6.1,sr=Math.min(sx,sy);
+  return {w,h,mid:w/2,cy:h/2,long:.76*sx,short:1.98*sx,single:.46*sy,service:2.45*sx,serviceR:.3*sr,arcR:.9*sr,standard};
+}
+function drawMixedReferenceMarkings(g,c){
+  const a=mixedReferenceGeometry(c),{w,h,mid,cy,long,short,single,service,serviceR,arcR}=a;
+  const sw=.04,ink="#ffffff";
+  const line=(x1,y1,x2,y2,key,width=sw)=>{
+    if(!courtLineVisible(c,key))return;
+    g.appendChild(ns("line",{x1,y1,x2,y2,stroke:ink,"stroke-width":width,"stroke-linecap":"butt"}));
+  };
+  line(0,0,w,0,"boundaryTop");line(0,h,w,h,"boundaryBottom");
+  line(0,0,0,h,"boundaryLeft");line(w,0,w,h,"boundaryRight");
+  line(long,0,long,h,"vertical1");line(mid-short,0,mid-short,h,"vertical2");
+  line(mid,0,mid,h,"vertical3",.02);
+  line(mid+short,0,mid+short,h,"vertical4");line(w-long,0,w-long,h,"vertical5");
+  line(0,cy,mid-short,cy,"centerLeft");line(mid+short,cy,w,cy,"centerRight");
+  line(0,single,w,single,"serviceTop");line(0,h-single,w,h-single,"serviceBottom");
+  for(const [x,key] of [[service,"serviceCircleLeft"],[w-service,"serviceCircleRight"]]){
+    if(courtLineVisible(c,key))g.appendChild(ns("circle",{cx:x,cy,r:serviceR,fill:"none",stroke:ink,"stroke-width":sw}));
+  }
+  if(courtLineVisible(c,"serveArcTop"))g.appendChild(ns("path",{d:arcPath(mid,0,arcR,0,180),fill:"none",stroke:ink,"stroke-width":sw}));
+  if(courtLineVisible(c,"serveArcBottom"))g.appendChild(ns("path",{d:arcPath(mid,h,arcR,180,360),fill:"none",stroke:ink,"stroke-width":sw}));
+}
 async function referenceCourtImage(c){
   const copy=cloneData(c);copy.line="#ffffff";copy.fill="#818588";copy.lineOnly=false;
   const pad=Math.max(.48,Math.min(copy.w,copy.h)*.045);
   const root=ns("svg",{xmlns:"http://www.w3.org/2000/svg",viewBox:`${-pad} ${-pad} ${copy.w+2*pad} ${copy.h+2*pad}`,width:1800,height:Math.max(1,Math.round(1800*(copy.h+2*pad)/(copy.w+2*pad)))});
   root.appendChild(ns("rect",{x:0,y:0,width:copy.w,height:copy.h,fill:"#818588"}));
-  const g=ns("g",{});drawMarkings(g,copy);applyCourtLineVisibility(g,copy);drawStandardBasketballBackboardAndRing(g,copy);root.appendChild(g);
+  const g=ns("g",{});
+  if(copy.type==="badmintonmix"){
+    const a=mixedReferenceGeometry(copy);
+    g.setAttribute("transform",`scale(${copy.w/a.w} ${copy.h/a.h})`);
+    drawMixedReferenceMarkings(g,copy);
+  }else{
+    drawMarkings(g,copy);applyCourtLineVisibility(g,copy);drawStandardBasketballBackboardAndRing(g,copy);
+  }
+  root.appendChild(g);
   if(copy.showNet!==false)drawCourtCenterNet(root,copy);
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:"image/svg+xml;charset=utf-8"}));
   try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Court reference drawing failed"));img.src=url;});}
@@ -273,6 +312,20 @@ function drawReferenceInternalDimensions(ctx,c,box){
     if(visible("innerLeft"))h(0,.76,H*.77,.76);
     if(visible("innerLeft","centerBox"))h(.76,short,H*.57,short-.76);
     if(visible("centerBox"))h(short,cx,H*.77,1.98);
+  }else if(t==="badmintonmix"){
+    const a=mixedReferenceGeometry(c),xx=n=>n*W/a.w,yy=n=>n*H/a.h;
+    const short=a.mid-a.short;
+    // Badminton chain below the centre; Takraw chain above it.
+    if(visible("vertical1"))h(0,xx(a.long),H*.82,a.long);
+    if(visible("vertical1","vertical2"))h(xx(a.long),xx(short),H*.82,short-a.long);
+    if(visible("vertical2"))h(xx(short),cx,H*.82,a.short);
+    if(visible("serviceCircleLeft")){
+      h(0,xx(a.service),H*.28,a.service);
+      h(xx(a.service),cx,H*.28,a.mid-a.service);
+      dim(xx(a.service),cy,xx(a.service+a.serviceR),cy,a.serviceR,"R ",0,42);
+    }
+    if(visible("serviceCircleRight"))dim(xx(a.w-a.service),0,xx(a.w-a.service),cy,a.cy,"",65,0);
+    if(visible("serveArcBottom"))dim(cx,H,cx,yy(a.h-a.arcR),a.arcR,"R ",72,0);
   }else if(t==="volleyball"){
     const a=X(.332);
     if(visible("attackLeft"))h(0,a,H*.72,a);
@@ -448,9 +501,9 @@ async function buildCourtReferencePages(groups){
         ctx.fillText("Reference line: "+data.ref[1],x+cellW/2,refY+refH+45,cellW-40);
         continue;
       }
-      if(data.modified)ctx.fillText("CUSTOM / PROJECT LAYOUT",x+cellW/2,y+98);
+      if(data.modified&&!isNominalMixedReference(c))ctx.fillText("CUSTOM / PROJECT LAYOUT",x+cellW/2,y+98);
       const img=await referenceCourtImage(c);
-      const drawingTop=data.modified?155:130;
+      const drawingTop=data.modified&&!isNominalMixedReference(c)?155:130;
       const dwMax=cellW-185,dhMax=Math.min(cellH-drawingTop-85,rows===1?1400:900);
       const scale=Math.min(dwMax/img.width,dhMax/img.height);
       const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+drawingTop;
@@ -465,7 +518,7 @@ async function buildCourtReferencePages(groups){
       if(detailed){
         const count=drawReferenceInternalDimensions(ctx,c,{left,right,top,bottom});
         ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";
-        const note=data.ref?"Reference line: "+data.ref[1]:count?"Project marking dimensions":"";
+        const note=c.type==="badmintonmix"?"Reference line: 4 cm; Takraw centre line 2 cm":data.ref?"Reference line: "+data.ref[1]:count?"Project marking dimensions":"";
         if(note)ctx.fillText(note,x+cellW/2,dy+dh+45,cellW-40);
       }
     }
