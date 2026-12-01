@@ -262,7 +262,7 @@
    <section class="section"><div class="secttitle">01 · Foto</div><button id="uploadBtn" class="btn block primary">↑ Upload Gambar</button><button id="cropPhotoBtn" class="btn block" style="margin-top:7px" title="Crop gambar / sudut aktif">✂ Crop Gambar</button><input id="photoFile" type="file" accept="image/*" hidden/><span id="imageInfo" hidden></span>
      <div class="secttitle" style="margin-top:14px">Sudut Bangunan</div><div id="viewList" class="view-list"></div><button class="btn block" id="addViewBtn" style="margin-top:7px">＋ Tambah Sudut / Gambar</button><input id="extraViewFile" type="file" accept="image/*" hidden/></section>
    <section class="section"><div class="secttitle">02 · Colour Scheme</div><div class="scheme-list" id="schemeList"></div><button class="btn block" style="margin-top:9px" id="addScheme">＋ Duplikasi Scheme</button></section>
-   <section class="section" style="flex:1"><div class="secttitle">03 · Kawasan / Layer</div><div class="split" id="layerCopyPasteActions" style="margin:0 0 11px;gap:7px"><button class="btn wide" id="copySelectedArea" type="button" title="Copy layer terpilih untuk paste ke Option lain">⧉ Copy Layer</button><button class="btn wide" id="pasteCopiedArea" type="button" disabled title="Paste layer yang disalin ke Option aktif">▣ Paste Layer</button></div><div id="layerClipboardNote" class="tiny" hidden aria-live="polite" style="margin:-3px 0 10px;color:#446178;line-height:1.4"></div><div class="area-list" id="areaList"></div><div class="split" style="margin-top:7px"><button class="btn wide primary" id="addArea">＋ Tambah Area</button><button class="btn wide" id="duplicateSelectedArea" title="Duplicate layer dalam option semasa">⧉ Duplicate</button></div></section>
+   <section class="section" style="flex:1"><div class="secttitle">03 · Kawasan / Layer</div><div class="split" id="layerCopyPasteActions" style="margin:0 0 11px;gap:7px"><button class="btn wide" id="copySelectedArea" type="button" title="Copy layer terpilih untuk paste ke Option lain">⧉ Copy Layer</button><button class="btn wide" id="pasteCopiedArea" type="button" disabled title="Paste layer yang disalin ke Option aktif">▣ Paste Layer</button></div><div id="layerClipboardNote" class="tiny" hidden aria-live="polite" style="margin:-3px 0 10px;color:#446178;line-height:1.4"></div><div class="split" id="layerStyleCopyPasteActions" style="margin:0 0 10px;gap:7px"><button class="btn wide" id="copySelectedStyle" type="button" disabled title="Salin produk, kategori, Material Recolour dan kekuatan warna sahaja">⧉ Copy Style</button><button class="btn wide" id="pasteSelectedStyle" type="button" disabled title="Tampal style ke layer terpilih tanpa menukar warna atau mask">▣ Paste Style</button></div><div id="layerStyleClipboardNote" class="tiny" hidden aria-live="polite" style="margin:-3px 0 10px;color:#446178;line-height:1.4"></div><div class="area-list" id="areaList"></div><div class="split" style="margin-top:7px"><button class="btn wide primary" id="addArea">＋ Tambah Area</button><button class="btn wide" id="duplicateSelectedArea" title="Duplicate layer dalam option semasa">⧉ Duplicate</button></div></section>
   </aside>
   <main class="center">
    <div class="tools"><div class="tool-menu" id="polygonToolMenu"><button class="tool active" id="polygonToolBtn" data-tool="polygon" title="Polygon (V)">⬡ Polygon</button><div class="tool-submenu" id="polygonSubmenu" role="menu" aria-label="5 alat pilihan kawasan" hidden></div></div><button class="tool" data-tool="brush" title="Brush (B)">🖌 Brush</button><button class="tool" data-tool="line" title="Line (L) · Klik dan seret untuk panjang · Saiz untuk ketebalan · Shift untuk mendatar/menegak">▰ Line</button><button class="tool" data-tool="eraser" title="Eraser (E)">◇ Eraser</button><button class="tool" data-tool="hand" title="Gerak (H) · Tahan Spacebar + Drag untuk gerak sementara">✥ Gerak</button><button class="btn" id="finishPolygon" disabled>✓ Siap Polygon</button><button class="btn" id="cancelPolygon" disabled>✕ Batal</button><button class="btn microscope-toggle" id="microscopeToggle" type="button" aria-pressed="true" title="Hidup atau matikan Microscope Zoom">🔍 Zoom ON</button><div class="tool-group"><label for="brushSize" id="brushSizeLabel">Saiz</label><input id="brushSize" type="range" min="3" max="600" value="32"/><span id="brushVal" style="font-size:11px;width:35px">32</span></div><div class="tool-group"><button class="btn" id="undoBtn" title="Undo mask (Ctrl+Z)">↶ Undo</button><button class="btn" id="redoBtn" title="Redo mask (Ctrl+Y / Ctrl+Shift+Z)" disabled>↷ Redo</button><button class="btn" id="fitBtn">⛶ Fit</button></div><div class="tool-group"><button type="button" class="btn compare-toggle" id="compareBtn" aria-pressed="false" title="Lihat gambar asal di sebelah hasil Colour Scheme">◧ Before / After</button></div></div>
@@ -1600,13 +1600,14 @@ function duplicateAreaById(sourceId){
 /* Copy / paste a layer across Colour Scheme options.
    Snapshot at copy time so later edits to the source (including other views)
    cannot leak into the pasted layer. Clipboard only lives within this project. */
-let layerClipboard=null,layerPasteBusy=false;
+let layerClipboard=null,layerPasteBusy=false,layerStyleClipboard=null;
 function updateLayerClipboardControls(){
  const canEdit=hasProjectPhoto&&!viewSwitching&&!historyBusy&&!layerPasteBusy;
  const copy=$('copySelectedArea'),paste=$('pasteCopiedArea'),note=$('layerClipboardNote');
  if(copy)copy.disabled=!canEdit||!selectedArea();
  const valid=!!layerClipboard&&layerClipboard.projectId===projectId;
  if(paste)paste.disabled=!canEdit||!valid;
+ updateLayerStyleClipboardControls(canEdit);
  if(note){
   note.hidden=!valid;
   note.textContent=valid?'Disalin: '+layerClipboard.name+' ('+layerClipboard.sourceSchemeName+'). Tukar Option dan tekan Paste Layer.':'';
@@ -1685,6 +1686,41 @@ async function pasteCopiedLayer(){
  }catch(e){toast('Paste gagal: '+e.message);}
  finally{layerPasteBusy=false;updateLayerClipboardControls();}
 }
+// Style-only clipboard: colour code, palette identity, mask and visibility are deliberately excluded.
+function updateLayerStyleClipboardControls(canEdit=hasProjectPhoto&&!viewSwitching&&!historyBusy&&!layerPasteBusy){
+ const target=selectedArea(),clip=layerStyleClipboard;
+ const valid=!!clip&&clip.projectId===projectId;
+ $('copySelectedStyle').disabled=!canEdit||!target;
+ $('pasteSelectedStyle').disabled=!canEdit||!valid||!target||!!target.locked;
+ const note=$('layerStyleClipboardNote');
+ note.hidden=!valid;
+ note.textContent=valid?'Style: '+clip.name+' ('+clip.sourceSchemeName+'). Pilih layer dan tekan Paste Style. Warna asal kekal.':'';
+}
+function copySelectedLayerStyle(){
+ if(!hasProjectPhoto||viewSwitching||historyBusy||layerPasteBusy)return toast('Tunggu operasi semasa selesai dahulu.');
+ const src=selectedArea();if(!src)return toast('Pilih layer untuk Copy Style dahulu.');
+ layerStyleClipboard={projectId,name:src.name,sourceSchemeName:currentScheme().name,
+  category:src.category,productId:src.productId||'',
+  material:normalMaterial(materialForView(src)),opacity:appearanceForView(src).opacity};
+ updateLayerStyleClipboardControls();
+ toast('Style "'+src.name+'" disalin tanpa warna atau mask.');
+}
+function pasteSelectedLayerStyle(){
+ if(!hasProjectPhoto||viewSwitching||historyBusy||layerPasteBusy)return toast('Tunggu operasi semasa selesai dahulu.');
+ const clip=layerStyleClipboard,target=selectedArea();
+ if(!clip||clip.projectId!==projectId)return toast('Copy Style dahulu.');
+ if(!target)return toast('Pilih layer sasaran dahulu.');
+ if(target.locked)return toast('Buka mangga layer sasaran sebelum Paste Style.');
+ // Only the selected photo's appearance changes; product/category are layer metadata.
+ target.category=clip.category;
+ target.productId=clip.productId;
+ syncAreaProduct(target);
+ Object.assign(materialForView(target),normalMaterial(clip.material));
+ appearanceForView(target).opacity=clip.opacity;
+ target.dirty=true;
+ setDirty();refreshUI();
+ toast('Style dipaste ke "'+target.name+'". Warna dan mask asal kekal.');
+}
 function renderAreaList(){
  const list=$('areaList');
  const eyeOpen='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -1697,7 +1733,7 @@ function renderAreaList(){
  list.querySelectorAll('[data-area]').forEach(row=>{
   const area=areas.find(a=>a.id===row.dataset.area);
   row.querySelector('.area-eye').addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const st=appearanceForView(area);st.visible=!st.visible;setDirty();renderAreaList();refreshProperties();requestRender();});
-  row.querySelector('.area-lock').addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();area.locked=!area.locked;if(area.locked&&selectedId===area.id)cancelPolygon();setDirty();renderAreaList();refreshProperties();updateHint();toast(area.name+(area.locked?' dikunci.':' dibuka kunci.'));});
+  row.querySelector('.area-lock').addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();area.locked=!area.locked;if(area.locked&&selectedId===area.id)cancelPolygon();setDirty();renderAreaList();refreshProperties();updateLayerClipboardControls();updateHint();toast(area.name+(area.locked?' dikunci.':' dibuka kunci.'));});
   row.querySelector('.area-delete').addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();deleteAreaById(area.id);});
   row.querySelector('.area-duplicate').addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();duplicateAreaById(area.id);});
   let drag=null;
@@ -2215,7 +2251,7 @@ workspace.addEventListener('wheel',ev=>{ev.preventDefault();if(compareActive)ret
 compareBtn.onclick=()=>toggleComparison();
 $('finishPolygon').onclick=finishPolygon;$('cancelPolygon').onclick=cancelPolygon;
 document.querySelectorAll('[data-tool]').forEach(b=>{if(b.id==='polygonToolBtn')return;b.onclick=()=>selectTool(b.dataset.tool)});polygonToolBtn.onclick=ev=>{ev.preventDefault();if(polygonMenuIgnoreClick){polygonMenuIgnoreClick=false;ev.stopPropagation();return;}if(polygonSubmenu.hidden)openPolygonSubmenu();else closePolygonSubmenu();};polygonToolBtn.addEventListener('pointerdown',startPolygonMenuPress);polygonToolBtn.addEventListener('pointermove',trackPolygonMenuPress);['pointerup','pointercancel','pointerleave'].forEach(evt=>polygonToolBtn.addEventListener(evt,finishPolygonMenuPress));polygonToolBtn.addEventListener('contextmenu',ev=>{ev.preventDefault();openPolygonSubmenu()});polygonSubmenu.querySelectorAll('[data-polygon-mode]').forEach(btn=>btn.onclick=ev=>{ev.preventDefault();setPolygonPresetMode(btn.dataset.polygonMode);selectTool('polygon');closePolygonSubmenu();});document.addEventListener('pointerdown',ev=>{if(!polygonToolMenu.contains(ev.target)&&!polygonSubmenu.contains(ev.target))closePolygonSubmenu();});document.querySelector('.tools')?.addEventListener('scroll',()=>closePolygonSubmenu(),{passive:true});window.addEventListener('resize',()=>closePolygonSubmenu());$('brushSize').oninput=()=>{$('brushVal').textContent=$('brushSize').value;if(tool==='line')lineToolSize=Number($('brushSize').value);else freehandToolSize=Number($('brushSize').value);updateBrushCursor()};$('fitBtn').onclick=fitView;$('undoBtn').onclick=undoMask;$('redoBtn').onclick=redoMask;updateHistoryButtons();
-$('addArea').onclick=()=>{if(!hasProjectPhoto)return toast('Upload gambar dahulu.');addArea();};$('duplicateSelectedArea').onclick=()=>duplicateAreaById(selectedId);$('copySelectedArea').onclick=copySelectedLayer;$('pasteCopiedArea').onclick=pasteCopiedLayer;$('addScheme').onclick=()=>{if(schemes.length>=10)return toast('Maksimum 10 scheme dalam V1');duplicateSchemeWithLayers(currentScheme());};
+$('addArea').onclick=()=>{if(!hasProjectPhoto)return toast('Upload gambar dahulu.');addArea();};$('duplicateSelectedArea').onclick=()=>duplicateAreaById(selectedId);$('copySelectedArea').onclick=copySelectedLayer;$('pasteCopiedArea').onclick=pasteCopiedLayer;$('copySelectedStyle').onclick=copySelectedLayerStyle;$('pasteSelectedStyle').onclick=pasteSelectedLayerStyle;$('addScheme').onclick=()=>{if(schemes.length>=10)return toast('Maksimum 10 scheme dalam V1');duplicateSchemeWithLayers(currentScheme());};
 $('areaName').onchange=ev=>{if(!selectedArea()||selectedArea().locked)return;selectedArea().name=ev.target.value.trim()||'Area';renderAreaList();updateHint();setDirty()};
 $('colorInput').oninput=ev=>setColor(ev.target.value);$('hexInput').onchange=ev=>{const s=ev.target.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(s))setColor(s);else{toast('Masukkan warna HEX seperti #E5DED2');refreshProperties();}};
 $('opacityInput').oninput=ev=>{const a=selectedArea();if(!a||a.locked)return;appearanceForView(a).opacity=Number(ev.target.value)/100;$('opacityVal').textContent=ev.target.value+'%';setDirty();requestRender()};
@@ -2332,7 +2368,7 @@ $('paletteFile').onchange=async ev=>{const file=ev.target.files?.[0];if(!file)re
 loadSavedPalette();renderPalette();
 function loadImage(src){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Imej tidak boleh dibuka'));im.src=src})}
 async function usePhotoFile(file){if(!file)return;if(!file.type.startsWith('image/')){toast('Pilih fail gambar JPEG, PNG atau WebP');return;}const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const w=Math.round(im.naturalWidth*scale),h=Math.round(im.naturalHeight*scale);setNewImage(w,h);imageCtx.drawImage(im,0,0,w,h);updateShade();isDemo=false;hasProjectPhoto=true;updateEmptyProjectUI();ensureViews(file.name.replace(/\.[^.]+$/,''));refreshUI();fitView();toast('Gambar dimuatkan: '+w+' × '+h+' px');$('imageInfo').textContent=file.name+' · '+w+' × '+h+' px';}catch(err){toast(err.message)}finally{URL.revokeObjectURL(url)}}
-function setNewImage(w,h){layerClipboard=null;layerPasteBusy=false;updateLayerClipboardControls();a3Layout=null;projectLegacyType='Exterior';lastProposalSelection=null;views=[];activeViewId=null;proposalMeta=makeProposalMeta({preparedBy:'',salesName:'',folderNumber:'',clientLogo:''});width=w;height=h;layoutCanvas();projectId=makeId();areas=[];selectedId=null;schemes=[{id:'s1',name:'Scheme 1',colors:{},layerStyles:{},layerIds:[]}];schemeId='s1';resetMaskHistory();polygon=[];polygonMode=polygonPresetMode;$('resolutionText').textContent=width+' × '+height+' px';setDirty()}
+function setNewImage(w,h){layerStyleClipboard=null;layerClipboard=null;layerPasteBusy=false;updateLayerClipboardControls();a3Layout=null;projectLegacyType='Exterior';lastProposalSelection=null;views=[];activeViewId=null;proposalMeta=makeProposalMeta({preparedBy:'',salesName:'',folderNumber:'',clientLogo:''});width=w;height=h;layoutCanvas();projectId=makeId();areas=[];selectedId=null;schemes=[{id:'s1',name:'Scheme 1',colors:{},layerStyles:{},layerIds:[]}];schemeId='s1';resetMaskHistory();polygon=[];polygonMode=polygonPresetMode;$('resolutionText').textContent=width+' × '+height+' px';setDirty()}
 $('uploadBtn').onclick=()=>$('photoFile').click();$('photoFile').onchange=ev=>{if(ev.target.files[0])usePhotoFile(ev.target.files[0]);ev.target.value=''};
 // V3.23: non-destructive crop selection. Apply crops active view's photo AND its masks together.
 function openCropModal(){
