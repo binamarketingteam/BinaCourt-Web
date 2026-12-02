@@ -78,7 +78,7 @@
 @media(max-width:1050px){.main{grid-template-columns:200px minmax(0,1fr) 226px}.section{padding:12px}.brand{min-width:auto}.project-head input{width:16vw}.topbar{padding:8px}.btn{padding:8px 9px}.header-buttons .secondary-text{display:none}}
 @media(max-width:760px){.app{height:100dvh;min-height:480px}.topbar{height:auto;min-height:64px;flex-wrap:wrap;gap:7px}.brand strong{font-size:12px}.brand small{font-size:9px}.brand-mark{width:33px;height:33px}.project-head{flex:1}.project-head input{width:100%;max-width:none;font-size:12px}.project-head select{font-size:11px}.header-buttons{width:100%;justify-content:space-between}.header-buttons .btn{flex:1}.export-menu{flex:1}.export-menu>#exportMenuBtn{width:100%}.export-submenu{left:0;right:auto;min-width:100%}.main{grid-template-columns:1fr;grid-template-rows:auto minmax(200px,1fr) auto}.left,.right{border:0;display:block;overflow:visible}.left{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border)}.left .section{padding:8px;min-width:0;border:0}.left .section:nth-child(2){border-left:1px solid var(--border)}.left .section:nth-child(3){display:block;grid-column:1/-1;border-top:1px solid var(--border)}.left .section:nth-child(3) .area-list{display:flex;flex-direction:row;overflow-x:auto}.left .section:nth-child(3) #addArea{width:auto;min-width:150px}.left .secttitle{margin:0 0 5px}.scheme-list{flex-wrap:nowrap;overflow-x:auto}.scheme-btn{padding:6px}.area-list{flex-direction:row;overflow-x:auto;margin:0}.area{min-width:95px;width:auto;padding:6px}.area.active{padding:5px}.area-name{max-width:105px}.area-color{width:17px;height:17px}.left #addArea{margin-top:5px}.right{border-top:1px solid var(--border);display:flex;flex-direction:row;overflow-x:auto;max-height:170px}.right .section{padding:8px;min-width:235px;border:0;border-right:1px solid var(--border)}.right .section:nth-child(3){display:none}.right .secttitle{margin-bottom:6px}.property-preview{height:37px}.field{margin:5px 0;gap:3px}.tools{padding:7px;gap:5px}.tool{padding:7px}.tool-submenu{min-width:150px}.workspace-footer{padding:5px 9px}.canvas-overlay-message{font-size:10px;top:10px}.palette{grid-template-columns:repeat(8,1fr)}.swatch{height:22px}}
 /* Multi-view project images and A3 proposal controls */
-.view-list{display:flex;flex-direction:column;gap:5px}.view-row{display:flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:7px;padding:5px;background:#f9fbfd}.view-row.active{border:2px solid #1c5984;background:#eef6fb;padding:4px}.view-switch{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:#183447;font-weight:750;font-size:11px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.view-del{border:0;background:transparent;color:#b44a43;cursor:pointer;font-size:14px}.proposal-field{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;color:var(--txt)}.proposal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.proposal-schemes{display:flex;flex-wrap:wrap;gap:8px}.proposal-schemes label{display:flex;align-items:center;gap:5px;background:#f0f5f8;padding:8px 10px;border-radius:7px;font-size:12px}.modal.proposal-modal{max-width:750px}
+.view-list{display:flex;flex-direction:column;gap:5px}.view-row{display:flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:7px;padding:5px;background:#f9fbfd}.view-row.active{border:2px solid #1c5984;background:#eef6fb;padding:4px}.view-switch{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:#183447;font-weight:750;font-size:11px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.view-del{flex:0 0 28px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e5b7b4;border-radius:5px;background:#fff;color:#b44a43;cursor:pointer;padding:0}.view-del:hover{background:#fff0ef;border-color:#b44a43}.view-del:focus-visible{outline:2px solid #b44a43;outline-offset:2px}.view-del svg{width:15px;height:15px;pointer-events:none}.proposal-field{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;color:var(--txt)}.proposal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.proposal-schemes{display:flex;flex-wrap:wrap;gap:8px}.proposal-schemes label{display:flex;align-items:center;gap:5px;background:#f0f5f8;padding:8px 10px;border-radius:7px;font-size:12px}.modal.proposal-modal{max-width:750px}
 @media(max-width:550px){.proposal-grid{grid-template-columns:1fr}}
 
 /* Lightroom-inspired side-by-side review. Does not modify any photo/mask/project data. */
@@ -2535,7 +2535,7 @@ function syncActiveView(){
  v.masks={};for(const a of areas)v.masks[a.id]=a.mask.toDataURL('image/png');
 }
 function renderViewList(){const box=$('viewList');if(!box)return;
- box.innerHTML=views.map((v,i)=>`<div class="view-row ${v.id===activeViewId?'active':''}"><button class="view-switch" title="Buka sudut: ${escapeText(v.name||'Sudut '+(i+1))}" data-switch-view="${escapeText(v.id)}">${i+1}. ${escapeText(v.name||'Sudut '+(i+1))}</button>${views.length>1?`<button class="view-del" title="Buang sudut" data-delete-view="${escapeText(v.id)}">✕</button>`:''}</div>`).join('');
+ box.innerHTML=views.map((v,i)=>`<div class="view-row ${v.id===activeViewId?'active':''}"><button class="view-switch" title="Buka sudut: ${escapeText(v.name||'Sudut '+(i+1))}" data-switch-view="${escapeText(v.id)}">${i+1}. ${escapeText(v.name||'Sudut '+(i+1))}</button><button type="button" class="view-del" title="Padam gambar" aria-label="Padam gambar ${escapeText(v.name||'Sudut '+(i+1))}" data-delete-view="${escapeText(v.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>`).join('');
  box.querySelectorAll('[data-switch-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.switchView));
  box.querySelectorAll('[data-delete-view]').forEach(b=>b.onclick=()=>deleteView(b.dataset.deleteView));
 }
@@ -2556,10 +2556,24 @@ async function addViewFromFile(file){
   const id=makeId();views.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,65)||'Sudut '+(views.length+1),width:w,height:h,photo:c.toDataURL('image/jpeg',.9),masks:{}});setDirty();await switchView(id);toast('Sudut baharu ditambah. Mask dinding bagi gambar ini secara berasingan.');
  }catch(e){toast('Gagal tambah sudut: '+e.message)}finally{URL.revokeObjectURL(url);}
 }
-function deleteView(id){if(views.length<=1)return toast('Projek mesti ada sekurang-kurangnya satu gambar.');const idx=views.findIndex(v=>v.id===id);if(idx<0)return;
- if(!confirm('Padam sudut "'+views[idx].name+'" dari projek? Mask sudut ini turut dibuang.'))return;
- if(id!==activeViewId){views.splice(idx,1);setDirty();renderViewList();return;}
- const next=views.find(v=>v.id!==id);switchView(next.id).then(()=>{views=views.filter(v=>v.id!==id);setDirty();renderViewList()});
+async function deleteView(id){
+ if(viewSwitching||historyBusy||layerPasteBusy)return toast('Tunggu operasi semasa selesai dahulu.');
+ const idx=views.findIndex(v=>v.id===id);if(idx<0)return;
+ const name=views[idx].name||'Sudut '+(idx+1);
+ if(views.length===1){
+  if(!confirm('Padam gambar terakhir "'+name+'"? Ruang kerja projek semasa (termasuk semua layer dan skema warna) akan dikosongkan. Fail projek yang telah disimpan tidak dipadam. Teruskan?'))return;
+  blankProject();toast('Gambar terakhir dipadam. Muat naik gambar baharu untuk bermula.');return;
+ }
+ if(!confirm('Padam gambar "'+name+'" daripada projek? Mask dan tetapan khusus gambar ini akan turut dipadam. Gambar lain tidak terjejas.'))return;
+ if(id===activeViewId){
+  const next=views[idx+1]||views[idx-1];
+  await switchView(next.id);
+  if(activeViewId!==next.id)return;
+ }
+ views=views.filter(v=>v.id!==id);
+ if(Array.isArray(a3Layout?.frames))a3Layout.frames=a3Layout.frames.filter(f=>f.viewId!==id);
+ a3SchemeImages.delete(id);
+ setDirty();renderViewList();refreshUI();toast('Gambar dipadam.');
 }
 $('addViewBtn').onclick=()=>{if(!hasProjectPhoto)return toast('Upload gambar pertama dahulu.');$('extraViewFile').click();};
 $('extraViewFile').onchange=async ev=>{const f=ev.target.files?.[0];if(f)await addViewFromFile(f);ev.target.value='';};
