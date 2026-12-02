@@ -2541,12 +2541,18 @@ function renderViewList(){const box=$('viewList');if(!box)return;
 }
 async function switchView(id){
  if(viewSwitching||id===activeViewId)return;const target=views.find(v=>v.id===id);if(!target)return;
- viewSwitching=true;const prev=activeViewId;syncActiveView();
+ viewSwitching=true;const prev=activeViewId;
  try{
+  updateLayerClipboardControls();syncActiveView();
   const photo=await loadImage(target.photo);width=target.width||photo.naturalWidth;height=target.height||photo.naturalHeight;layoutCanvas();imageCtx.drawImage(photo,0,0,width,height);updateShade();
   for(const a of areas){a.mask=makeMask();const src=target.masks?.[a.id];if(src){const im=await loadImage(src);a.mask.getContext('2d').drawImage(im,0,0,width,height)}a.dirty=true;a.cache=null;}
   activeViewId=id;resetMaskHistory();cancelPolygon();$('resolutionText').textContent=width+' × '+height+' px';$('imageInfo').textContent=target.name+' · '+width+' × '+height+' px';refreshUI();renderViewList();fitView();
- }catch(e){activeViewId=prev;toast('Gagal membuka sudut: '+e.message)}finally{viewSwitching=false;}
+ }catch(e){activeViewId=prev;toast('Gagal membuka sudut: '+e.message)}finally{
+  viewSwitching=false;
+  // Refresh edit controls after the busy flag clears; keep selection and clipboards intact.
+  updateLayerClipboardControls();
+  $('duplicateSelectedArea').disabled=!hasProjectPhoto||!selectedArea();
+ }
 }
 async function addViewFromFile(file){
  if(!file||!file.type.startsWith('image/')){toast('Pilih fail gambar');return;}
