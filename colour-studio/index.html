@@ -2769,6 +2769,19 @@ async function renderViewForScheme(view,scheme){
  }
  return{photo:out.toDataURL('image/jpeg',.89),usageByArea};
 }
+function proposalLayerPriority(name){
+ const normalized=String(name||'').trim().toLowerCase().replace(/[\s_-]+/g,' ');
+ if(/^general wall(?:$|[\s(0-9])/i.test(normalized))return 0;
+ if(/^feature wall(?:$|[\s(0-9])/i.test(normalized))return 1;
+ return 2;
+}
+function sortProposalColours(entries){
+ const priority=c=>Math.min(2,...c.layerNames.map(proposalLayerPriority));
+ return [...entries].sort((a,b)=>priority(a)-priority(b)||b.pixels-a.pixels).map(c=>{
+  const layerNames=[...c.layerNames].sort((a,b)=>proposalLayerPriority(a)-proposalLayerPriority(b));
+  return {...c,layerNames,description:layerNames.join(', ')};
+ });
+}
 function proposalLegend(scheme,usageByArea){
  // Colour legend grouping: category > product > colour (one swatch per distinct colour within that product).
  // The same HEX under two different products remains two separate specifications.
@@ -2791,7 +2804,7 @@ function proposalLegend(scheme,usageByArea){
  }
  const groups=[...groupsByKey.values()].map(g=>({
   category:g.category,categoryLabel:g.categoryLabel,productId:g.productId,productName:g.productName,pixels:g.pixels,
-  entries:[...g.colors.values()].sort((a,b)=>b.pixels-a.pixels).map(c=>({...c,description:c.layerNames.join(', ')}))
+  entries:sortProposalColours(g.colors.values())
  }));
  groups.sort((a,b)=>PAINT_CATEGORIES.findIndex(c=>c.id===a.category)-PAINT_CATEGORIES.findIndex(c=>c.id===b.category)||b.pixels-a.pixels);
  return{groups,total:groups.reduce((sum,g)=>sum+g.entries.length,0)};
