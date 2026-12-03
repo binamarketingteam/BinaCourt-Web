@@ -3295,6 +3295,14 @@ function downloadPdfBlobV339(blob, fileName) {
   setTimeout(() => { URL.revokeObjectURL(url); }, 180000);
 }
 
+function proposalPdfFileName(name, meta) {
+    const safe = value => String(value ?? '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/g, '');
+    const ref = safe(meta.folderNumber) || '01';
+    const year = /^\d{4}-/.test(meta.date || '') ? meta.date.slice(2, 4) : getProposalMYDate().iso.slice(2, 4);
+    const title = safe(name) || 'Projek Baharu';
+    return `${ref}. CSBP${year} ${title}.pdf`;
+}
+
 async function downloadProposalA3DirectV339(name, meta, ids, onProgress) {
   onProgress?.('Menjana kandungan halaman A3...');
   const proposalHtml = await buildA3Html(name, meta, ids, onProgress, false);
@@ -3353,8 +3361,7 @@ async function downloadProposalA3DirectV339(name, meta, ids, onProgress) {
       pdf.addImage(jpeg, 'JPEG', 0, 0, 420, 297, undefined, 'FAST');
     }
     const pdfBlob = pdf.output('blob');
-    const ref = String(meta.documentRef || 'CSBP-Colour-Scheme').replace(/[\\/:*?"<>|]+/g, '-').replace(/-+/g, '-').replace(/^[.-]+|[.-]+$/g, '');
-    const fileName = (ref || 'Bina-Colour-Scheme') + '.pdf';
+    const fileName = proposalPdfFileName(name, meta);
     downloadPdfBlobV339(pdfBlob, fileName);
     onProgress?.(`Siap: ${pages.length} halaman PDF A3.`);
   } finally {
