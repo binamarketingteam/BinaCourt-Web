@@ -1924,18 +1924,65 @@ function finishSubtractAllPolygon(){
 
 /* V3.40 Partial mask transfer. Reuses the existing Polygon pointer & magnifier tools. */
 const modalCss=document.createElement('style');
-modalCss.textContent='#transferLayerModal[hidden]{display:none!important}#transferLayerModal{z-index:10010}#transferLayerModal .modal{max-width:500px}.transfer-choices{display:grid;gap:11px;margin:15px 0}.transfer-choice{background:#f8fafc;border:1px solid #dbe3e9;border-radius:11px;padding:13px}.transfer-choice strong{display:block;font-size:13px;margin-bottom:8px;color:#173b57}.transfer-choice input,.transfer-choice select{width:100%;border:1px solid #cbd9e4;border-radius:8px;background:white;padding:9px;min-height:39px;font-size:13px;margin-bottom:9px}.transfer-choice .btn{width:100%}.transfer-subtitle{font-size:12px;color:#526a7b;line-height:1.5}';
+modalCss.textContent='#transferLayerModal[hidden]{display:none!important}#transferLayerModal{z-index:10010}#transferLayerModal .modal{max-width:500px}.transfer-choices{display:grid;gap:11px;margin:15px 0}.transfer-choice{background:#f8fafc;border:1px solid #dbe3e9;border-radius:11px;padding:13px}.transfer-choice strong{display:block;font-size:13px;margin-bottom:8px;color:#173b57}.transfer-choice input,.transfer-choice select{width:100%;border:1px solid #cbd9e4;border-radius:8px;background:white;padding:9px;min-height:39px;font-size:13px;margin-bottom:9px}.transfer-choice .btn{width:100%}.transfer-subtitle{font-size:12px;color:#526a7b;line-height:1.5}.transfer-choice select[hidden],.transfer-picker-list[hidden]{display:none!important}.transfer-picker{position:relative;margin-bottom:9px}.transfer-picker-trigger,.transfer-picker-option{display:flex;align-items:center;gap:9px;width:100%;min-width:0;background:white;color:#173247;text-align:left;border:1px solid #cbd9e4;border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}.transfer-picker-trigger{min-height:42px}.transfer-picker-trigger:after{content:"▾";margin-left:auto;color:#526a7b}.transfer-picker-trigger:disabled,.transfer-picker-option:disabled{opacity:.5;cursor:not-allowed}.transfer-picker-list{max-height:min(210px,30vh);overflow-y:auto;overscroll-behavior:contain;border:1px solid #cbd9e4;border-radius:8px;margin-top:5px;padding:3px;background:#fff}.transfer-picker-option{border:1px solid transparent;border-radius:5px;min-height:40px}.transfer-picker-option:not(:disabled):hover,.transfer-picker-option:focus-visible{background:#eaf2fa}.transfer-picker-option[aria-pressed=true]{background:#eaf2fa;border-color:#a5c0db}.transfer-picker-swatch{width:26px;height:26px;flex:0 0 26px;border:1px solid #aebbc7;border-radius:4px}.transfer-picker-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}.transfer-picker-name{font-size:13px;font-weight:700;overflow-wrap:anywhere}.transfer-picker-meta{font-size:10.5px;color:#526a7b;overflow-wrap:anywhere}.transfer-picker-empty{font-size:12px;color:#526a7b}';
 document.head.appendChild(modalCss);
 const transferLayerModal=document.createElement('div');
 transferLayerModal.id='transferLayerModal';transferLayerModal.className='overlay';transferLayerModal.hidden=true;
 transferLayerModal.setAttribute('role','dialog');transferLayerModal.setAttribute('aria-modal','true');
-transferLayerModal.innerHTML='<div class="modal"><div class="modal-head"><h2>⇄ Pindahkan Kawasan</h2><button type="button" class="btn" id="transferClose">✕ Batal</button></div><p class="transfer-subtitle" id="transferSummary">Kawasan terpilih akan dipindah, bukan disalin.</p><div class="transfer-choices"><div class="transfer-choice"><strong>① Buat Layer Baharu</strong><input id="transferNewName" type="text" placeholder="Nama layer baharu" maxlength="80"/><button type="button" class="btn primary" id="transferNew">＋ Cipta &amp; Pindah</button></div><div class="transfer-choice"><strong>② Gabung ke Layer Sedia Ada</strong><select id="transferDestination" aria-label="Layer destinasi"></select><button type="button" class="btn primary" id="transferMerge">⇄ Pindah ke Layer Dipilih</button></div></div><p class="transfer-subtitle">Hanya bahagian mask yang dipilih akan dialihkan. Kawasan dipadam daripada layer asal, warna ikut layer destinasi, Undo/Redo memulihkan kedua-duanya.</p></div>';
+transferLayerModal.innerHTML='<div class="modal"><div class="modal-head"><h2>⇄ Pindahkan Kawasan</h2><button type="button" class="btn" id="transferClose">✕ Batal</button></div><p class="transfer-subtitle" id="transferSummary">Kawasan terpilih akan dipindah, bukan disalin.</p><div class="transfer-choices"><div class="transfer-choice"><strong>① Buat Layer Baharu</strong><input id="transferNewName" type="text" placeholder="Nama layer baharu" maxlength="80"/><button type="button" class="btn primary" id="transferNew">＋ Cipta &amp; Pindah</button></div><div class="transfer-choice"><strong>② Gabung ke Layer Sedia Ada</strong><select id="transferDestination" aria-label="Layer destinasi" hidden></select><div class="transfer-picker"><button type="button" class="transfer-picker-trigger" id="transferPickerTrigger" aria-label="Pilih layer destinasi" aria-expanded="false" aria-controls="transferPickerList"></button><div class="transfer-picker-list" id="transferPickerList" role="group" aria-label="Layer dan warna destinasi" hidden></div></div><button type="button" class="btn primary" id="transferMerge">⇄ Pindah ke Layer Dipilih</button></div></div><p class="transfer-subtitle">Hanya bahagian mask yang dipilih akan dialihkan. Kawasan dipadam daripada layer asal, warna ikut layer destinasi, Undo/Redo memulihkan kedua-duanya.</p></div>';
 document.body.appendChild(transferLayerModal);
+function transferDestinationInfo(area){
+ const raw=String(getColor(area)||'').toUpperCase();
+ const hex=/^#[0-9A-F]{6}$/.test(raw)?raw:'#E5DED2';
+ const entry=selectedPaletteEntry(area);
+ const label=[entry?.code,entry?.name].filter(Boolean).join(' ').trim();
+ return {hex,name:area.name||'Area',detail:[label,hex,area.locked?'Dikunci':''].filter(Boolean).join(' · ')};
+}
+function transferDestinationContent(button,area){
+ button.replaceChildren();
+ if(!area){const empty=document.createElement('span');empty.className='transfer-picker-empty';empty.textContent='Tiada layer yang boleh diedit';button.append(empty);return;}
+ const info=transferDestinationInfo(area);
+ const swatch=document.createElement('span');swatch.className='transfer-picker-swatch';swatch.style.backgroundColor=info.hex;swatch.setAttribute('aria-hidden','true');
+ const copy=document.createElement('span');copy.className='transfer-picker-copy';
+ const name=document.createElement('span');name.className='transfer-picker-name';name.textContent=info.name;
+ const detail=document.createElement('span');detail.className='transfer-picker-meta';detail.textContent=info.detail;
+ copy.append(name,detail);button.append(swatch,copy);
+}
+function toggleTransferPicker(open){
+ $('transferPickerList').hidden=!open;
+ $('transferPickerTrigger').setAttribute('aria-expanded',String(open));
+}
+function populateTransferDestinations(opts){
+ const select=$('transferDestination'),list=$('transferPickerList'),trigger=$('transferPickerTrigger');
+ select.replaceChildren();list.replaceChildren();
+ const first=opts.find(a=>!a.locked);
+ function choose(area){
+  select.value=area?.id||'';
+  transferDestinationContent(trigger,area);
+  for(const option of list.children)option.setAttribute('aria-pressed',String(option.dataset.layerId===select.value));
+  $('transferMerge').disabled=!area;
+ }
+ for(const area of opts){
+  const info=transferDestinationInfo(area);
+  const native=document.createElement('option');native.value=area.id;native.disabled=!!area.locked;native.textContent=info.name+' · '+info.detail;select.append(native);
+  const option=document.createElement('button');option.type='button';option.className='transfer-picker-option';option.dataset.layerId=area.id;option.disabled=!!area.locked;transferDestinationContent(option,area);
+  option.onclick=()=>{choose(area);toggleTransferPicker(false);trigger.focus();};list.append(option);
+ }
+ choose(first);trigger.disabled=!first;toggleTransferPicker(false);
+}
+$('transferPickerTrigger').onclick=()=>toggleTransferPicker($('transferPickerList').hidden);
+$('transferPickerTrigger').addEventListener('keydown',ev=>{
+ if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();toggleTransferPicker(true);const options=[...$('transferPickerList').querySelectorAll('button:not(:disabled)')];(ev.key==='ArrowDown'?options[0]:options.at(-1))?.focus();}
+});
+$('transferPickerList').addEventListener('keydown',ev=>{
+ if(ev.key!=='ArrowDown'&&ev.key!=='ArrowUp')return;
+ ev.preventDefault();const options=[...$('transferPickerList').querySelectorAll('button:not(:disabled)')];if(!options.length)return;const i=options.indexOf(document.activeElement);options[(i+(ev.key==='ArrowDown'?1:-1)+options.length)%options.length]?.focus();
+});
 let pendingLayerMove=null;
-function closeLayerTransfer(){transferLayerModal.hidden=true;pendingLayerMove=null;cancelPolygon();}
+function closeLayerTransfer(){toggleTransferPicker(false);transferLayerModal.hidden=true;pendingLayerMove=null;cancelPolygon();}
 $('transferClose').onclick=closeLayerTransfer;
 transferLayerModal.addEventListener('pointerdown',ev=>{if(ev.target===transferLayerModal)closeLayerTransfer();});
-transferLayerModal.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();closeLayerTransfer();}});
+transferLayerModal.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();if(!$('transferPickerList').hidden){toggleTransferPicker(false);$('transferPickerTrigger').focus();}else closeLayerTransfer();}});
 $('transferNew').onclick=()=>commitLayerMove('new');
 $('transferMerge').onclick=()=>commitLayerMove('existing');
 function moveBounds(points){
@@ -1968,19 +2015,16 @@ function openLayerTransfer(){
  pendingLayerMove={srcId:src.id,pts,r};
  $('transferSummary').textContent='Dari '+src.name+': kawasan yang dipilih akan hilang daripada layer asal selepas dipindahkan.';
  $('transferNewName').value='Area '+(areas.length+1);
- const opts=schemeAreas().filter(a=>a.id!==src.id),sel=$('transferDestination');
- sel.innerHTML=opts.map(a=>'<option value="'+escapeText(a.id)+'"'+(a.locked?' disabled':'')+'>'+escapeText(a.name)+(a.locked?' (dikunci)':'')+'</option>').join('');
- const first=opts.find(a=>!a.locked);if(first)sel.value=first.id;
- $('transferMerge').disabled=!first;
+ populateTransferDestinations(schemeAreas().filter(a=>a.id!==src.id));
  transferLayerModal.hidden=false;
- $('transferLayerNewName').focus();
+ $('transferNewName').focus();
 }
 function commitLayerMove(mode){
  const info=pendingLayerMove;if(!info||historyBusy)return;
  const src=areas.find(a=>a.id===info.srcId);
  if(!src||src.locked)return toast('Layer sumber tiada atau dikunci.');
  let dst=mode==='existing'?areas.find(a=>a.id===$('transferDestination').value):null;
- if(mode==='existing'&&(!dst||dst===src||dst.locked))return toast('Pilih layer destinasi yang boleh diedit.');
+ if(mode==='existing'&&(!dst||dst===src||dst.locked||!areaBelongsToScheme(dst.id)))return toast('Pilih layer destinasi yang boleh diedit.');
  const part=movePart(src,info.pts,info.r);
  if(!partContainsMask(part))return toast('Bahagian mask sumber tiada.');
  const oldSource=src.mask.toDataURL('image/png');
