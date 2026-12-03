@@ -1,0 +1,109 @@
+
+<script>
+// BinaCourt PDF contents: the actual export sequence is the single source of
+// page numbers for preview, normal PDF and the hybrid vector PDF.
+function binaPdfContentsPlan(flatPages,refCount,include=true,maxRows=22){
+  if(!include)return [];
+  const groups=new Map();
+  flatPages.forEach((p,i)=>{
+    const key=p.groupIndex;
+    if(!groups.has(key))groups.set(key,{name:p.groupName,entries:[]});
+    groups.get(key).entries.push({label:p.isBlank?"Blank Page "+p.displayNumber:"Option "+p.displayNumber,index:i});
+  });
+  let sheets=[[]];
+  const sheet=()=>sheets[sheets.length-1];
+  const next=()=>sheets.push([]);
+  const capacity=Math.max(3,maxRows);
+  for(const [index,group] of [...groups.entries()].sort((a,b)=>a[0]-b[0])){
+    if(sheet().length>capacity-2)next();
+    sheet().push({kind:"heading",label:group.name,index:group.entries[0].index,groupIndex:index});
+    for(const entry of group.entries){
+      if(sheet().length>=capacity){
+        next();
+        sheet().push({kind:"heading",label:group.name+" (continued)",groupIndex:index});
+      }
+      sheet().push({kind:"entry",...entry});
+    }
+  }
+  if(refCount>0){
+    if(sheet().length>=capacity)next();
+    sheet().push({kind:"reference",label:"Court Dimension Reference",index:flatPages.length,count:refCount});
+  }
+  const firstDrawing=2+sheets.length;
+  return sheets.map(rows=>rows.map(row=>{
+    if(row.index===undefined)return row;
+    const start=firstDrawing+row.index;
+    return {...row,page:start,lastPage:row.count?start+row.count-1:start};
+  }));
+}
+function binaPdfPageNumberText(n,total){return String(n).padStart(2,"0")+" / "+String(total).padStart(2,"0");}
+function stampBinaPageNumber(canvas,n,total){
+  const ctx=canvas.getContext("2d"),scale=canvas.width/3508;
+  ctx.save();
+  ctx.font="600 "+Math.round(25*scale)+"px Arial, Helvetica, sans-serif";
+  ctx.fillStyle="#475467";ctx.textAlign="right";ctx.textBaseline="middle";
+  ctx.fillText(binaPdfPageNumberText(n,total),canvas.width-120*scale,canvas.height-70*scale);
+  ctx.restore();return canvas;
+}
+async function buildBinaPdfContents(flatPages,refCount){
+  const sheets=binaPdfContentsPlan(flatPages,refCount,state.includePdfContents!==false);
+  if(!sheets.length)return [];
+  let logo=null;
+  try{logo=await getBinaPaintLogoImage();}catch(_){}
+  return sheets.map((rows,index)=>{
+    const canvas=document.createElement("canvas");canvas.width=3508;canvas.height=2480;
+    const ctx=canvas.getContext("2d"),left=120,right=3388;
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,3508,2480);
+    if(logo&&logo.width&&logo.height){
+      const k=Math.min(500/logo.width,135/logo.height);
+      ctx.drawImage(logo,left,72,logo.width*k,logo.height*k);
+    }
+    ctx.fillStyle="#172033";ctx.textAlign="right";ctx.textBaseline="top";ctx.font="700 60px Arial, Helvetica, sans-serif";
+    ctx.fillText("CONTENTS",right,74);
+    ctx.fillStyle="#344054";ctx.fillRect(left,220,right-left,3);
+    const project=String(state.projectTitle||"").trim();
+    if(project){
+      ctx.textAlign="left";ctx.fillStyle="#344054";ctx.font="600 35px Arial, Helvetica, sans-serif";
+      ctx.fillText(project.toUpperCase(),left,260,right-left-200);
+    }
+    ctx.textAlign="right";ctx.fillStyle="#667085";ctx.font="500 27px Arial, Helvetica, sans-serif";
+    ctx.fillText(sheets.length>1?"CONTENTS "+(index+1)+" / "+sheets.length:"PAGE",right,316);
+    const step=84;
+    rows.forEach((row,i)=>{
+      const y=355+i*step;
+      const heading=row.kind!=="entry";
+      const x=heading?left:left+88;
+      const label=heading?row.label.toUpperCase():row.label;
+      if(heading){
+        ctx.fillStyle="#eef2f6";ctx.fillRect(left,y-7,right-left,69);
+        ctx.fillStyle="#172033";ctx.fillRect(left,y-7,7,69);
+      }
+      ctx.textAlign="left";ctx.textBaseline="middle";
+      ctx.fillStyle=heading?"#172033":"#344054";
+      ctx.font=(heading?"700 38":"400 35")+"px Arial, Helvetica, sans-serif";
+      const max=right-x-340;
+      ctx.fillText(label,x+(heading?24:0),y+28,max);
+      const textEnd=x+(heading?24:0)+Math.min(max,ctx.measureText(label).width)+32;
+      if(row.page!==undefined){
+        const number=String(row.page).padStart(2,"0")+(row.lastPage!==row.page?" - "+String(row.lastPage).padStart(2,"0"):"");
+        if(!heading&&textEnd<right-220){
+          ctx.save();ctx.strokeStyle="#aab3c0";ctx.lineWidth=2;ctx.setLineDash([3,10]);ctx.beginPath();ctx.moveTo(textEnd,y+33);ctx.lineTo(right-180,y+33);ctx.stroke();ctx.restore();
+        }
+        ctx.textAlign="right";ctx.font="700 35px Arial, Helvetica, sans-serif";ctx.fillStyle="#172033";
+        ctx.fillText(number,right-24,y+28);
+      }
+    });
+    if(!rows.length){ctx.textAlign="left";ctx.fillStyle="#667085";ctx.font="400 35px Arial";ctx.fillText("No drawing pages.",left,400);}
+    return canvas;
+  });
+}
+(function initBinaPdfContents(){
+  const input=document.getElementById("includePdfContents");
+  if(!input)return;
+  function sync(){input.checked=state.includePdfContents!==false;}
+  const old=syncProjectInputs;
+  syncProjectInputs=function(){const result=old();sync();return result;};
+  input.addEventListener("change",()=>{state.includePdfContents=input.checked;commitHistory();});
+  sync();
+})();
+</script>
