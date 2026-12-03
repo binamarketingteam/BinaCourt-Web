@@ -107,6 +107,7 @@ async function buildBinaPdfContents(flatPages,refCount){
     }
     const layout=binaContentsLayout(rows.length,headerBottom);
     const {left,right,step,start,fontScale}=layout;
+    canvas.binaPdfLinks=[];
     const groupFont=Math.round(42*fontScale),entryFont=Math.round(38*fontScale),numberFont=Math.round(39*fontScale);
     const labelInset=Math.round(34*fontScale),indent=Math.round(105*fontScale);
     ctx.textBaseline="middle";ctx.font="600 "+Math.round(28*fontScale)+"px Arial, Helvetica, sans-serif";
@@ -132,6 +133,7 @@ async function buildBinaPdfContents(flatPages,refCount){
       ctx.fillText(label,x,mid,max);
       const textEnd=x+Math.min(max,ctx.measureText(label).width)+Math.round(35*fontScale);
       if(row.page!==undefined){
+        canvas.binaPdfLinks.push({x:left,y,width:right-left,height:step,page:row.page,label:row.label});
         const number=String(row.page).padStart(2,"0")+(row.lastPage!==row.page?" - "+String(row.lastPage).padStart(2,"0"):"");
         if(!heading&&textEnd<right-200*fontScale){
           ctx.save();ctx.strokeStyle="#aab3c0";ctx.lineWidth=Math.max(1.5,2*fontScale);ctx.setLineDash([3*fontScale,10*fontScale]);ctx.beginPath();ctx.moveTo(textEnd,mid+entryFont*.27);ctx.lineTo(right-150*fontScale,mid+entryFont*.27);ctx.stroke();ctx.restore();
