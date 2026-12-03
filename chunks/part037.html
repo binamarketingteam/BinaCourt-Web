@@ -630,8 +630,25 @@ drawDimensions=function(){
   [[0,r,0,y],[d,r,d,y],[0,y,d,y]].forEach(([x1,y1,x2,y2])=>g.appendChild(ns("line",{x1,y1,x2,y2,...attr})));
   const a=Math.min(.18,d*.04),b=a*.5;
   g.appendChild(ns("path",{d:"M 0 "+y+" l "+a+" "+(-b)+" M 0 "+y+" l "+a+" "+b+" M "+d+" "+y+" l "+(-a)+" "+(-b)+" M "+d+" "+y+" l "+(-a)+" "+b,fill:"none",...attr}));
-  const t=ns("text",{x:r,y:y-.16,"text-anchor":"middle","font-size":dimensionBaseFont(),fill:"#26303c","font-weight":"700"});
-  t.textContent="Ø "+formatLength(d,3,true);
+  // Draw the diameter mark as genuine SVG vector geometry. The Vector PDF
+  // exporter recreates circles and lines as PDF paths, so no font encoding
+  // (WinAnsi, Unicode or otherwise) is needed to draw this symbol.
+  const font=dimensionBaseFont(),baseline=y-.16;
+  const label=formatLength(d,3,true);
+  const measure=document.createElement("canvas").getContext("2d");
+  measure.font="700 1000px Arial, Helvetica, sans-serif";
+  const textWidth=measure.measureText(label).width*font/1000;
+  const advance=.98*font;
+  const left=r-(textWidth+advance)/2;
+  const cx=left+.38*font,cy=baseline-.35*font;
+  const rr=.285*font,slash=.32*font;
+  const glyphStyle={stroke:"#26303c","stroke-width":.085*font,fill:"none","stroke-linecap":"round","data-surface-ignore":"1"};
+  const glyph=ns("g",{"data-diameter-symbol":"vector","aria-label":"Diameter"});
+  glyph.appendChild(ns("circle",{cx,cy,r:rr,...glyphStyle}));
+  glyph.appendChild(ns("line",{x1:cx-slash,y1:cy+slash,x2:cx+slash,y2:cy-slash,...glyphStyle}));
+  g.appendChild(glyph);
+  const t=ns("text",{x:left+advance,y:baseline,"text-anchor":"start","font-size":font,fill:"#26303c","font-weight":"700","font-family":"Arial, Helvetica, sans-serif"});
+  t.textContent=label;
   g.appendChild(t);svg.appendChild(g);
 };
 const oldFill=prepareFillOnlySvgClone;
