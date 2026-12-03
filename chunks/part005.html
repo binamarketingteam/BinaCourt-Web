@@ -88,8 +88,8 @@ function normalizeOptionData(option){
 
   return {
     pageKind:data.pageKind==="blank" ? "blank" : "option",
-    siteW:Math.max(5,parseFloat(data.siteW ?? state.siteW) || 40),
-    siteH:Math.max(5,parseFloat(data.siteH ?? state.siteH) || 40),
+    siteW:Math.max(data.siteShapeMode==="circle"?.1:5,parseFloat(data.siteW ?? state.siteW) || 40),
+    siteH:Math.max(data.siteShapeMode==="circle"?.1:5,parseFloat(data.siteH ?? state.siteH) || 40),
     siteSizeMode:normalizeSiteSizeMode(data.siteSizeMode ?? state.siteSizeMode),
     siteTargetArea:Math.max(25,parseFloat(data.siteTargetArea ?? state.siteTargetArea) || ((parseFloat(data.siteW)||40)*(parseFloat(data.siteH)||40))),
     siteLockedRatio:Math.max(.01,parseFloat(data.siteLockedRatio ?? state.siteLockedRatio) || ((parseFloat(data.siteW)||40)/(parseFloat(data.siteH)||40))),
@@ -99,7 +99,7 @@ function normalizeOptionData(option){
     },
     siteColor:typeof data.siteColor==="string" ? data.siteColor : state.siteColor,
     siteBrand:optionSiteBrand,
-    siteShapeMode:data.siteShapeMode==="custom" ? "custom" : "rect",
+    siteShapeMode:["custom","circle"].includes(data.siteShapeMode) ? data.siteShapeMode : "rect",
     sitePolygon:cloneData(active?.polygon || legacyPolygon),
     customSiteEdgeConstraints:cloneData(active?.edgeConstraints || {}),
     siteAreas:areas,
@@ -498,7 +498,7 @@ function syncProjectInputs(){
   $("siteH").value=formatLengthInput(state.siteH);
   syncSiteSizeModeUI();
   if($("siteColor")) $("siteColor").value=state.siteColor;
-  if(state.siteShapeMode!=="custom") state.siteShapeMode="rect";
+  if(!["custom","circle"].includes(state.siteShapeMode)) state.siteShapeMode="rect";
   if(!Array.isArray(state.sitePolygon)) state.sitePolygon=[];
   if(typeof state.showCustomSiteEdgeSizes!=="boolean") state.showCustomSiteEdgeSizes=true;
   if(state.siteShapeMode==="custom"){

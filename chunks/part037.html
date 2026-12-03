@@ -539,3 +539,125 @@ async function buildCourtReferencePages(groups){
   return pages;
 }
 </script>
+
+<script>
+(function setupCircleSite(){
+"use strict";
+const el=id=>document.getElementById(id);
+const circle=()=>state.siteShapeMode==="circle";
+const area=d=>Math.PI*d*d/4;
+const diameter=(mode,v)=>mode==="area"?2*Math.sqrt(v/Math.PI):mode==="circumference"?v/Math.PI:v;
+const isFeet=()=>state.measurementUnit==="ft";
+const unit=()=>isFeet()?"ft":"m";
+const displayLength=v=>isFeet()?v/.3048:v;
+const number=v=>String(Number(v.toFixed(3)));
+const minD=.1;
+const rectRow=el("siteW").closest(".row");
+const sizeMode=el("siteSizeMode");
+const sizeLabel=document.querySelector('label[for="siteSizeMode"]');
+const panel=document.createElement("div");
+panel.id="bcCircleSitePanel";
+panel.style.cssText="display:none;margin-top:8px;padding:10px;border:1px solid #d9e1ea;border-radius:10px;background:#f8fafc";
+panel.innerHTML='<label for="bcCircleSizeMode" style="margin-top:0">Circle Size Mode</label><select id="bcCircleSizeMode"><option value="diameter">Diameter</option><option value="circumference">Circumference (Ukur Lilit)</option><option value="area">Area (m²)</option></select><label id="bcCircleValueLabel" for="bcCircleValue" style="margin-top:8px">Diameter (m)</label><input type="number" id="bcCircleValue" step="any" inputmode="decimal"><div id="bcCircleSummary" class="hint" style="margin-top:8px;line-height:1.65"></div><div id="bcCircleValidation" class="hint" style="color:#b42318"></div>';
+rectRow.before(panel);
+const mode=el("bcCircleSizeMode"), input=el("bcCircleValue");
+function syncCircle(){
+  const on=circle();
+  panel.style.display=on?"block":"none";
+  rectRow.style.display=on?"none":"";
+  sizeMode.style.display=on?"none":"";
+  if(sizeLabel)sizeLabel.style.display=on?"none":"";
+  if(!on)return;
+  state.siteSizeMode="manual";
+  state.siteH=state.siteW;
+  for(const id of ["siteLockAreaBox","siteLockRatioBox","siteResizeHint"])if(el(id))el(id).style.display="none";
+  const d=state.siteW,c=Math.PI*d,a=area(d),m=mode.value;
+  el("bcCircleValueLabel").textContent=m==="area"?"Keluasan (m²)":(m==="circumference"?"Ukur Lilit":"Diameter")+" ("+unit()+")";
+  input.min=String(m==="area"?area(minD):displayLength(m==="circumference"?Math.PI*minD:minD));
+  if(document.activeElement!==input)input.value=number(m==="area"?a:displayLength(m==="circumference"?c:d));
+  el("bcCircleSummary").textContent="Diameter: "+number(displayLength(d))+" "+unit()+" | Ukur lilit: "+number(displayLength(c))+" "+unit()+" | Keluasan: "+number(a)+" m²";
+}
+function applySize(){
+  if(!circle())return false;
+  const raw=input.valueAsNumber;
+  const m=mode.value;
+  const metric=m==="area"?raw:(isFeet()?raw*.3048:raw);
+  const d=diameter(m,metric);
+  if(!Number.isFinite(d)||d<minD-1e-10){
+    el("bcCircleValidation").textContent="Masukkan ukuran sah (diameter minimum 0.1 m).";return false;
+  }
+  el("bcCircleValidation").textContent="";
+  state.siteW=state.siteH=Math.max(minD,d);
+  state.siteSizeMode="manual";
+  state.siteTargetArea=area(d);
+  state.siteLockedRatio=1;
+  syncSiteSizeFields();
+  render({preserveStagePosition:false});
+  return true;
+}
+mode.addEventListener("change",()=>{el("bcCircleValidation").textContent="";syncCircle();});
+input.addEventListener("input",applySize);
+input.addEventListener("change",()=>{if(applySize()){resetCourtZoom();render({preserveStagePosition:false});commitHistory();}else{input.blur();syncCircle();}});
+const oldSync=syncSiteSizeModeUI;
+syncSiteSizeModeUI=function(){oldSync();syncCircle();};
+const oldRect=drawRectSiteLayer;
+drawRectSiteLayer=function(){
+  if(!circle())return oldRect();
+  const r=state.siteW/2;
+  const g=ns("g",{class:"site-artwork-layer","data-layer-token":"site:main"});
+  const attrs={cx:r,cy:r,r:r};
+  g.appendChild(ns("circle",{...attrs,fill:state.siteColor,stroke:"none","data-site-brand":siteBrand()}));
+  if(state.showGrid)g.appendChild(ns("circle",{...attrs,fill:"url(#gridPattern)","pointer-events":"none"}));
+  svg.appendChild(g);
+};
+function pointInside(x,y){const r=state.siteW/2;return Math.hypot(x-r,y-r)<=r+1e-8;}
+const oldInside=isInside;
+isInside=function(c){return circle()?courtCorners(c).every(([x,y])=>pointInside(x,y)):oldInside(c);};
+const oldPoint=pointInSitePolygon;
+pointInSitePolygon=function(x,y){return circle()?pointInside(x,y):oldPoint(x,y);};
+const oldStatus=updateStatus;
+updateStatus=function(){oldStatus();if(circle())el("siteAreaBadge").textContent="Keluasan tapak (bulatan): "+formatArea(area(state.siteW));};
+const oldHandles=drawSiteResizeHandles;
+drawSiteResizeHandles=function(){if(!circle())return oldHandles();};
+const oldWalk=drawWalkwayDimensions;
+drawWalkwayDimensions=function(){if(!circle())return oldWalk();};
+const oldDim=drawDimensions;
+drawDimensions=function(){
+  if(!circle())return oldDim();
+  const d=state.siteW,r=d/2,y=-.82;
+  const g=ns("g",{class:"site-circle-dimensions","pointer-events":"none"});
+  const attr={stroke:"#26303c","stroke-width":.035};
+  [[0,r,0,y],[d,r,d,y],[0,y,d,y]].forEach(([x1,y1,x2,y2])=>g.appendChild(ns("line",{x1,y1,x2,y2,...attr})));
+  const a=Math.min(.18,d*.04),b=a*.5;
+  g.appendChild(ns("path",{d:"M 0 "+y+" l "+a+" "+(-b)+" M 0 "+y+" l "+a+" "+b+" M "+d+" "+y+" l "+(-a)+" "+(-b)+" M "+d+" "+y+" l "+(-a)+" "+b,fill:"none",...attr}));
+  const t=ns("text",{x:r,y:y-.16,"text-anchor":"middle","font-size":dimensionBaseFont(),fill:"#26303c","font-weight":"700"});
+  t.textContent="Ø "+formatLength(d,3,true);
+  g.appendChild(t);svg.appendChild(g);
+};
+const oldFill=prepareFillOnlySvgClone;
+prepareFillOnlySvgClone=function(pairs){
+  const prepared=oldFill(pairs);
+  if(!circle())return prepared;
+  const clone=prepared.clone,r=state.siteW/2;
+  const defs=ns("defs",{}),clip=ns("clipPath",{id:"bcCircleAreaClip",clipPathUnits:"userSpaceOnUse"});
+  clip.appendChild(ns("circle",{cx:r,cy:r,r:r}));defs.appendChild(clip);
+  const group=ns("g",{"clip-path":"url(#bcCircleAreaClip)"});
+  Array.from(clone.children).forEach(child=>{if(child.localName!=="defs")group.appendChild(child);});
+  clone.appendChild(defs);clone.appendChild(group);
+  return prepared;
+};
+const oldAreas=calculateVisibleColorAreas;
+calculateVisibleColorAreas=async function(){
+  const wasCircle=circle(),expected=area(state.siteW);
+  const items=await oldAreas();
+  if(!wasCircle)return items;
+  const total=items.reduce((sum,item)=>sum+item.area,0);
+  return total>0?items.map(item=>({...item,area:item.area*expected/total})):items;
+};
+// Validate the three independent size conversions without modifying project state.
+const d=20;
+if(Math.abs(diameter("area",area(d))-d)>1e-9||Math.abs(diameter("circumference",Math.PI*d)-d)>1e-9)throw Error("Circle calculation failed");
+syncCircle();
+if(circle())render({preserveStagePosition:false});
+})();
+</script>
