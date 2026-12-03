@@ -1,0 +1,136 @@
+
+<script>
+(function setupClipCourtsToSite(){
+"use strict";
+const el=id=>document.getElementById(id);
+const enabled=()=>state.clipCourtsToSite===true;
+const clipId="bcSiteCourtClip";
+const box=document.createElement("div");
+box.style.cssText="margin-top:10px;padding:8px 9px;border:1px solid #d6dbe2;border-radius:8px;background:#f8fafc";
+box.innerHTML='<label class="inline" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:8px"><input id="bcClipCourtsToSite" type="checkbox" style="width:auto;margin:0"><span><strong>Clip to Site</strong> (Dalam tapak sahaja)</span></label><div class="hint" style="margin-top:5px">Potong paparan court di luar sempadan tapak. Matikan untuk lihat court asal.</div>';
+el("siteShapeMode").after(box);
+const toggle=el("bcClipCourtsToSite");
+function sync(){toggle.checked=enabled();}
+toggle.addEventListener("change",()=>{state.clipCourtsToSite=toggle.checked;render({preserveStagePosition:false});commitHistory();});
+const syncBefore=syncProjectInputs;
+syncProjectInputs=function(){const r=syncBefore();sync();return r;};
+function shapes(){
+  if(state.siteShapeMode==="custom"){
+    return visibleCustomSiteAreas().map(a=>{
+      const d=roundedWalkwaySitePath(a.polygon,walkwayCornerRadiusMeters());
+      return d?{tag:"path",attrs:{d},points:a.polygon}:{tag:"polygon",attrs:{points:sitePolygonPointsAttr(a.polygon)},points:a.polygon};
+    });
+  }
+  if(state.siteShapeMode==="circle"){
+    const r=state.siteW/2;return [{tag:"circle",attrs:{cx:r,cy:r,r}}];
+  }
+  const radius=Math.min(walkwayCornerRadiusMeters(),state.siteW/2,state.siteH/2);
+  return [{tag:"rect",attrs:{x:0,y:0,width:state.siteW,height:state.siteH,rx:radius,ry:radius}}];
+}
+function addClip(root){
+  root.querySelector("#"+clipId)?.remove();
+  const defs=ns("defs",{}),clip=ns("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
+  shapes().forEach(s=>clip.appendChild(ns(s.tag,s.attrs)));
+  defs.appendChild(clip);root.insertBefore(defs,root.firstChild);
+}
+function wrapNew(draw,args){
+  if(!enabled())return draw(...args);
+  const before=new Set(svg.children);
+  const result=draw(...args);
+  Array.from(svg.children).filter(node=>!before.has(node)).forEach(node=>{
+    if(node.localName==="defs"||node.localName==="clipPath")return;
+    const wrap=ns("g",{"clip-path":"url(#"+clipId+")","data-bc-site-clipped":"1"});
+    svg.insertBefore(wrap,node);wrap.appendChild(node);
+  });
+  return result;
+}
+const oldCourt=drawCourt;
+drawCourt=function(c){return wrapNew(oldCourt,[c]);};
+const oldLine=drawCourtLineOverlay;
+drawCourtLineOverlay=function(c){return wrapNew(oldLine,[c]);};
+const oldNets=drawAllCourtCenterNets;
+drawAllCourtCenterNets=function(){return wrapNew(oldNets,[]);};
+// Overall court dimensions refer to the uncut court, so hide them for partial courts.
+const oldDimensions=drawCourtDimensionOverlay;
+drawCourtDimensionOverlay=function(c){if(!enabled()||isInside(c))return oldDimensions(c);};
+const oldWalkway=drawWalkwayDimensions;
+drawWalkwayDimensions=function(){if(!enabled()||activeCourts().every(isInside))return oldWalkway();};
+const oldArtwork=drawArtworkLayers;
+drawArtworkLayers=function(){if(enabled())addClip(svg);return oldArtwork();};
+// Match the exported bounds to the site rather than invisible court extents.
+const oldExportBox=exportArtworkViewBox;
+exportArtworkViewBox=function(){
+  if(!enabled()||state.siteShapeMode!=="custom")return oldExportBox();
+  const original=activeCourts;
+  try{activeCourts=()=>[];return oldExportBox();}
+  finally{activeCourts=original;}
+};
+window.bcSiteClipAreaBox=function(){
+  if(!enabled())return null;
+  if(state.siteShapeMode!=="custom")return {x:0,y:0,w:state.siteW,h:state.siteH};
+  const pts=visibleCustomSiteAreas().flatMap(a=>a.polygon);
+  if(!pts.length)return {x:0,y:0,w:state.siteW,h:state.siteH};
+  const x=Math.min(...pts.map(p=>p.x)),y=Math.min(...pts.map(p=>p.y));
+  return {x,y,w:Math.max(.001,Math.max(...pts.map(p=>p.x))-x),h:Math.max(.001,Math.max(...pts.map(p=>p.y))-y)};
+};
+// The existing colour-area clone sanitizes SVG clip paths. Rebuild the
+// site mask after it completes so raster estimates use the same boundary.
+const oldFill=prepareFillOnlySvgClone;
+prepareFillOnlySvgClone=function(pairs){
+  const out=oldFill(pairs);
+  if(enabled()){
+    addClip(out.clone);
+    const root=out.clone;
+    const group=ns("g",{"clip-path":"url(#"+clipId+")"});
+    Array.from(root.children).filter(node=>node.localName!=="defs").forEach(node=>group.appendChild(node));
+    root.appendChild(group);
+  }
+  return out;
+};
+// Estimate intersection area per court, preserving the existing sum-of-courts
+// convention (overlaps between distinct courts are counted separately).
+function pathFor(s){
+  const a=s.attrs,p=new Path2D();
+  if(s.tag==="path")return new Path2D(a.d);
+  if(s.tag==="circle"){p.arc(a.cx,a.cy,a.r,0,Math.PI*2);p.closePath();}
+  else if(s.tag==="rect"){
+    if(a.rx>0&&typeof p.roundRect==="function")p.roundRect(a.x,a.y,a.width,a.height,a.rx);
+    else p.rect(a.x,a.y,a.width,a.height);
+  }else if(s.points?.length){p.moveTo(s.points[0].x,s.points[0].y);s.points.slice(1).forEach(v=>p.lineTo(v.x,v.y));p.closePath();}
+  return p;
+}
+const sampleCanvas=document.createElement("canvas");
+const sampleCtx=sampleCanvas.getContext("2d",{willReadFrequently:true});
+function inSiteCourtArea(c,paths){
+  const pts=courtCorners(c),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+  if(!(w>0&&h>0)||!paths.length)return 0;
+  const b=window.bcSiteClipAreaBox();
+  if(x>=b.x+b.w||y>=b.y+b.h||x+w<=b.x||y+h<=b.y)return 0;
+  const sw=Math.max(1,Math.round(400*w/Math.max(w,h))),sh=Math.max(1,Math.round(400*h/Math.max(w,h)));
+  sampleCanvas.width=sw;sampleCanvas.height=sh;
+  const ctx=sampleCtx;
+  ctx.setTransform(sw/w,0,0,sh/h,-x*sw/w,-y*sh/h);
+  ctx.fillStyle="#000";paths.forEach(p=>ctx.fill(p));
+  ctx.globalCompositeOperation="destination-in";
+  const p=new Path2D();p.moveTo(...pts[0]);pts.slice(1).forEach(v=>p.lineTo(...v));p.closePath();ctx.fill(p);
+  const data=ctx.getImageData(0,0,sw,sh).data;
+  let count=0;for(let i=3;i<data.length;i+=4)count+=data[i]/255;
+  return Math.min(c.w*c.h,count*w*h/(sw*sh));
+}
+const oldStatus=updateStatus;
+updateStatus=function(){
+  oldStatus();sync();
+  if(!enabled())return;
+  const courts=activeCourts();
+  const paths=shapes().map(pathFor);
+  const total=courts.reduce((sum,c)=>sum+inSiteCourtArea(c,paths),0);
+  el("courtAreaBadge").textContent="Keluasan court dalam tapak (anggaran): "+formatArea(total);
+  const outside=courts.filter(c=>!isInside(c)).length;
+  const fit=el("fitBadge");
+  if(outside){fit.textContent=outside+" court melepasi tapak - bahagian luar disembunyikan";fit.className="badge";}
+};
+sync();
+if(enabled())render({preserveStagePosition:false});
+})();
+</script>

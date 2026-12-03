@@ -12,6 +12,7 @@ function captureCurrentOptionData(){
     siteColor:state.siteColor,
     siteBrand:siteBrand(),
     siteShapeMode:state.siteShapeMode || "rect",
+    clipCourtsToSite:state.clipCourtsToSite===true,
     sitePolygon:cloneData(state.sitePolygon || []),
     customSiteEdgeConstraints:cloneData(state.customSiteEdgeConstraints || {}),
     siteAreas:cloneData(state.siteAreas || []),
@@ -100,6 +101,7 @@ function normalizeOptionData(option){
     siteColor:typeof data.siteColor==="string" ? data.siteColor : state.siteColor,
     siteBrand:optionSiteBrand,
     siteShapeMode:["custom","circle"].includes(data.siteShapeMode) ? data.siteShapeMode : "rect",
+    clipCourtsToSite:data.clipCourtsToSite===true,
     sitePolygon:cloneData(active?.polygon || legacyPolygon),
     customSiteEdgeConstraints:cloneData(active?.edgeConstraints || {}),
     siteAreas:areas,
@@ -189,6 +191,7 @@ function applyOptionData(optionData){
   state.siteColor=data.siteColor;
   state.siteBrand=normalizeBrand(data.siteBrand,state.brand);
   state.siteShapeMode=data.siteShapeMode;
+  state.clipCourtsToSite=data.clipCourtsToSite===true;
   state.siteAreas=cloneData(data.siteAreas || []);
   if(typeof applySiteAreaNameOverrides==="function"){
     applySiteAreaNameOverrides(state.siteAreas,state.projectGroup,state.projectOption);
