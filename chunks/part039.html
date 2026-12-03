@@ -45,6 +45,36 @@ function stampBinaPageNumber(canvas,n,total){
   ctx.fillText(binaPdfPageNumberText(n,total),canvas.width-120*scale,canvas.height-70*scale);
   ctx.restore();return canvas;
 }
+// Fit short lists into a spacious central column; retain compact rows on
+// heavily populated sheets. The page plan and all page numbers stay unchanged.
+function binaContentsLayout(rowCount,headerBottom=370){
+  const n=Math.max(1,rowCount);
+  const left=n<=7?440:n<=13?285:120;
+  const right=3508-left;
+  const top=headerBottom+55,bottom=2310;
+  const available=bottom-top;
+  const step=Math.min(184,Math.floor((available-16)/n),n<=7?184:n<=13?127:91);
+  const height=n*step;
+  const start=top+Math.round(Math.max(0,available-height)*.40);
+  const fontScale=Math.min(1.5,Math.max(.87,step/95));
+  return {left,right,top,bottom,step,start,fontScale};
+}
+function binaContentsTitleLines(ctx,value,maxWidth){
+  const words=value.split(/\s+/).filter(Boolean);
+  for(let font=43;font>=28;font--){
+    ctx.font="600 "+font+"px Arial, Helvetica, sans-serif";
+    const lines=[];let line="";
+    for(const word of words){
+      const candidate=line?line+" "+word:word;
+      if(line&&ctx.measureText(candidate).width>maxWidth){lines.push(line);line=word;}
+      else line=candidate;
+    }
+    if(line)lines.push(line);
+    if(lines.length<=3&&lines.every(x=>ctx.measureText(x).width<=maxWidth))return {lines,font};
+  }
+  // Exceptionally long unbroken words are compressed by fillText maxWidth.
+  return {lines:[value],font:28};
+}
 async function buildBinaPdfContents(flatPages,refCount){
   const sheets=binaPdfContentsPlan(flatPages,refCount,state.includePdfContents!==false);
   if(!sheets.length)return [];
@@ -52,51 +82,71 @@ async function buildBinaPdfContents(flatPages,refCount){
   try{logo=await getBinaPaintLogoImage();}catch(_){}
   return sheets.map((rows,index)=>{
     const canvas=document.createElement("canvas");canvas.width=3508;canvas.height=2480;
-    const ctx=canvas.getContext("2d"),left=120,right=3388;
+    const ctx=canvas.getContext("2d"),margin=120,edge=3388;
     ctx.fillStyle="#ffffff";ctx.fillRect(0,0,3508,2480);
     if(logo&&logo.width&&logo.height){
       const k=Math.min(500/logo.width,135/logo.height);
-      ctx.drawImage(logo,left,72,logo.width*k,logo.height*k);
+      ctx.drawImage(logo,margin,72,logo.width*k,logo.height*k);
     }
-    ctx.fillStyle="#172033";ctx.textAlign="right";ctx.textBaseline="top";ctx.font="700 60px Arial, Helvetica, sans-serif";
-    ctx.fillText("CONTENTS",right,74);
-    ctx.fillStyle="#344054";ctx.fillRect(left,220,right-left,3);
-    const project=String(state.projectTitle||"").trim();
+    ctx.fillStyle="#172033";ctx.textAlign="right";ctx.textBaseline="top";ctx.font="700 75px Arial, Helvetica, sans-serif";
+    ctx.fillText("CONTENTS",edge,82);
+    ctx.fillStyle="#344054";ctx.fillRect(margin,230,edge-margin,3);
+    const project=String(state.projectTitle||"").trim().toUpperCase();
+    let headerBottom=282;
     if(project){
-      ctx.textAlign="left";ctx.fillStyle="#344054";ctx.font="600 35px Arial, Helvetica, sans-serif";
-      ctx.fillText(project.toUpperCase(),left,260,right-left-200);
+      const title=binaContentsTitleLines(ctx,project,edge-margin);
+      ctx.textAlign="left";ctx.textBaseline="top";ctx.fillStyle="#344054";
+      ctx.font="600 "+title.font+"px Arial, Helvetica, sans-serif";
+      title.lines.forEach((line,i)=>ctx.fillText(line,margin,278+i*(title.font+12),edge-margin));
+      headerBottom=278+title.lines.length*(title.font+12)+24;
     }
-    ctx.textAlign="right";ctx.fillStyle="#667085";ctx.font="500 27px Arial, Helvetica, sans-serif";
-    ctx.fillText(sheets.length>1?"CONTENTS "+(index+1)+" / "+sheets.length:"PAGE",right,316);
-    const step=84;
+    if(sheets.length>1){
+      ctx.textAlign="right";ctx.fillStyle="#667085";ctx.font="500 28px Arial, Helvetica, sans-serif";
+      ctx.fillText("CONTENTS "+(index+1)+" / "+sheets.length,edge,headerBottom);
+      headerBottom+=42;
+    }
+    const layout=binaContentsLayout(rows.length,headerBottom);
+    const {left,right,step,start,fontScale}=layout;
+    const groupFont=Math.round(42*fontScale),entryFont=Math.round(38*fontScale),numberFont=Math.round(39*fontScale);
+    const labelInset=Math.round(34*fontScale),indent=Math.round(105*fontScale);
+    ctx.textBaseline="middle";ctx.font="600 "+Math.round(28*fontScale)+"px Arial, Helvetica, sans-serif";
+    ctx.fillStyle="#667085";ctx.textAlign="left";ctx.fillText("SECTION / OPTION",left,start-38);
+    ctx.textAlign="right";ctx.fillText("PAGE",right-24,start-38);
+    ctx.fillStyle="#d0d5dd";ctx.fillRect(left,start-11,right-left,2);
     rows.forEach((row,i)=>{
-      const y=355+i*step;
+      const y=start+i*step;
       const heading=row.kind!=="entry";
-      const x=heading?left:left+88;
+      const x=heading?left+labelInset:left+indent;
       const label=heading?row.label.toUpperCase():row.label;
+      const mid=y+step*.50;
       if(heading){
-        ctx.fillStyle="#eef2f6";ctx.fillRect(left,y-7,right-left,69);
-        ctx.fillStyle="#172033";ctx.fillRect(left,y-7,7,69);
+        const bandH=step*.82;
+        ctx.fillStyle="#eef2f6";ctx.fillRect(left,y+step*.09,right-left,bandH);
+        ctx.fillStyle="#172033";ctx.fillRect(left,y+step*.09,Math.max(6,Math.round(8*fontScale)),bandH);
       }
       ctx.textAlign="left";ctx.textBaseline="middle";
       ctx.fillStyle=heading?"#172033":"#344054";
-      ctx.font=(heading?"700 38":"400 35")+"px Arial, Helvetica, sans-serif";
-      const max=right-x-340;
-      ctx.fillText(label,x+(heading?24:0),y+28,max);
-      const textEnd=x+(heading?24:0)+Math.min(max,ctx.measureText(label).width)+32;
+      ctx.font=(heading?"700 "+groupFont:"400 "+entryFont)+"px Arial, Helvetica, sans-serif";
+      const pageReserve=Math.round(325*fontScale);
+      const max=Math.max(100,right-x-pageReserve);
+      ctx.fillText(label,x,mid,max);
+      const textEnd=x+Math.min(max,ctx.measureText(label).width)+Math.round(35*fontScale);
       if(row.page!==undefined){
         const number=String(row.page).padStart(2,"0")+(row.lastPage!==row.page?" - "+String(row.lastPage).padStart(2,"0"):"");
-        if(!heading&&textEnd<right-220){
-          ctx.save();ctx.strokeStyle="#aab3c0";ctx.lineWidth=2;ctx.setLineDash([3,10]);ctx.beginPath();ctx.moveTo(textEnd,y+33);ctx.lineTo(right-180,y+33);ctx.stroke();ctx.restore();
+        if(!heading&&textEnd<right-200*fontScale){
+          ctx.save();ctx.strokeStyle="#aab3c0";ctx.lineWidth=Math.max(1.5,2*fontScale);ctx.setLineDash([3*fontScale,10*fontScale]);ctx.beginPath();ctx.moveTo(textEnd,mid+entryFont*.27);ctx.lineTo(right-150*fontScale,mid+entryFont*.27);ctx.stroke();ctx.restore();
         }
-        ctx.textAlign="right";ctx.font="700 35px Arial, Helvetica, sans-serif";ctx.fillStyle="#172033";
-        ctx.fillText(number,right-24,y+28);
+        ctx.textAlign="right";ctx.font="700 "+numberFont+"px Arial, Helvetica, sans-serif";ctx.fillStyle="#172033";
+        ctx.fillText(number,right-24,mid);
       }
     });
-    if(!rows.length){ctx.textAlign="left";ctx.fillStyle="#667085";ctx.font="400 35px Arial";ctx.fillText("No drawing pages.",left,400);}
+    if(!rows.length){ctx.textAlign="center";ctx.fillStyle="#667085";ctx.font="400 44px Arial";ctx.fillText("No drawing pages.",1754,start+step*.5);}
+    // Quiet closing rule, aligned with the rest of the PDF footer.
+    ctx.fillStyle="#e4e7ec";ctx.fillRect(margin,2342,edge-margin,2);
     return canvas;
   });
 }
+
 (function initBinaPdfContents(){
   const input=document.getElementById("includePdfContents");
   if(!input)return;
