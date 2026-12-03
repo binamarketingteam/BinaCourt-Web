@@ -2764,7 +2764,12 @@ async function renderViewForScheme(view,scheme){
  const d=sc.getImageData(0,0,ww,hh),pix=d.data;for(let i=0;i<pix.length;i+=4){const lum=(.2126*pix[i]+.7152*pix[i+1]+.0722*pix[i+2])/255;const sh=Math.min(255,Math.round(255*(.56+.63*lum)));pix[i]=pix[i+1]=pix[i+2]=sh;pix[i+3]=255;}sc.putImageData(d,0,0);
  const usageByArea={};
  for(const a of schemeAreas(scheme)){if(!schemeAreaVisible(a,scheme,view.id))continue;const maskSrc=view.masks?.[a.id];if(!maskSrc)continue;const im=await loadImage(maskSrc);const mask=document.createElement('canvas');mask.width=ww;mask.height=hh;const mc=mask.getContext('2d',{willReadFrequently:true});mc.drawImage(im,0,0,ww,hh);
-  const pixelCount=countMaskPixels(mask); if(pixelCount<=0)continue; usageByArea[a.id]=(usageByArea[a.id]||0)+pixelCount;
+  let pixelCount=countMaskPixels(mask);
+   if(pixelCount<=0&&(im.naturalWidth>ww||im.naturalHeight>hh)){
+    const originalMask=document.createElement('canvas');originalMask.width=im.naturalWidth;originalMask.height=im.naturalHeight;originalMask.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0);
+    if(countMaskPixels(originalMask)>0)usageByArea[a.id]=(usageByArea[a.id]||0)+1;
+   }
+   if(pixelCount<=0)continue;usageByArea[a.id]=(usageByArea[a.id]||0)+pixelCount;
   const layer=renderMaterialLayer(photo,shade,mask,scheme.colors[a.id]||'#E5DED2',materialForView(a,scheme,view.id),ww,hh);oc.globalAlpha=schemeAreaOpacity(a,scheme,view.id);oc.drawImage(layer,0,0);oc.globalAlpha=1;
  }
  return{photo:out.toDataURL('image/jpeg',.89),usageByArea};
@@ -2782,14 +2787,25 @@ function sortProposalColours(entries){
   return {...c,layerNames,description:layerNames.join(', ')};
  });
 }
+function proposalIncludesBaseWall(area,scheme,product){
+ // An explicitly specified main wall can use the original/base photo without a painted mask.
+ if(proposalLayerPriority(area.name)!==0||!product)return false;
+ const hex=String(scheme.colors?.[area.id]||'').toUpperCase();
+ if(!/^#[0-9A-F]{6}$/.test(hex))return false;
+ const selected=scheme.paletteRefs?.[area.id];
+ const explicit=!!(selected&&String(selected.hex||'').toUpperCase()===hex&&(selected.code||selected.name))||hex!=='#E5DED2';
+ return explicit&&views.some(view=>schemeAreaVisible(area,scheme,view.id)&&schemeAreaOpacity(area,scheme,view.id)>0);
+}
 function proposalLegend(scheme,usageByArea){
  // Colour legend grouping: category > product > colour (one swatch per distinct colour within that product).
  // The same HEX under two different products remains two separate specifications.
  const groupsByKey=new Map();
  for(const a of schemeAreas(scheme)){
   if(isSchemeOnlyArea(a))continue; // Keep colour in rendered photos, omit it from product legend/specification.
-  const pixels=usageByArea?.[a.id]||0;if(pixels<=0)continue;
-  const product=productOf(a),category=categoryOf(a),productId=product?.id||'',productName=product?.name||'PRODUK BELUM DIPILIH';
+  const product=productOf(a);
+  const pixels=usageByArea?.[a.id]||0;
+  if(pixels<=0&&!proposalIncludesBaseWall(a,scheme,product))continue;
+  const category=categoryOf(a),productId=product?.id||'',productName=product?.name||'PRODUK BELUM DIPILIH';
   const key=category+'|'+productId;
   if(!groupsByKey.has(key))groupsByKey.set(key,{category,categoryLabel:categoryName(category),productId,productName,colors:new Map(),pixels:0});
   const group=groupsByKey.get(key);group.pixels+=pixels;
