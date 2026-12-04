@@ -67,7 +67,9 @@
     const requested=normalizeHexColor(raw.color);
     const color=decorative
       ? (requested||"#a53531")
-      : (requested && palette.some(entry=>normalizeHexColor(entry.color)===requested)
+      // Duracourt/Primacourt switches must preserve the existing artwork hex,
+      // even if the target cloud palette does not contain that swatch.
+      : (requested && (brand==="duracourt" || brand==="primacourt" || palette.some(entry=>normalizeHexColor(entry.color)===requested))
           ? requested
           : shapeDefaultColor(brand));
     let w=Number(raw.w), h=Number(raw.h);
