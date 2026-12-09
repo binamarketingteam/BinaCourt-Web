@@ -328,6 +328,7 @@ function collectUsedColors(){
 
       if(isBasketballCourtType(court.type)){
         add(court.zoneFill,"3-Point Area",{brand});
+        add(defaultBballFreeThrowColor(court),"Free Throw Semicircle",{brand});
         add(court.keyFill,"Key / Paint",{brand});
         if(!isHalfBasketballCourtType(court.type) || court.showHalfCenterCircle){
           add(court.centerFill,isHalfBasketballCourtType(court.type)?"Half Centre Circle":"Centre Circle",{brand});

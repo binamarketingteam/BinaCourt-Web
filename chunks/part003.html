@@ -248,6 +248,7 @@
 
         <div id="newBasketballWrap">
           <input id="newBballZone" type="color" value="#a53531">
+          <input id="newBballFreeThrow" type="color" value="#a53531">
           <input id="newBballKey" type="color" value="#416c3f">
           <input id="newBballCenter" type="color" value="#2e65af">
         </div>
@@ -263,6 +264,7 @@
         <div id="newKitchenPaletteGroup">
           <div id="newKitchenPalette"></div>
         </div>
+        <div id="newBballFreeThrowPaletteGroup"><div id="newBballFreeThrowPalette"></div></div>
         <div id="newBballZonePaletteGroup">
           <div id="newBballZonePalette"></div>
         </div>
@@ -641,6 +643,7 @@
             <div id="selBasketballWrap" style="display:none">
               <div class="row">
                 <div><label>Warna kawasan 3-point</label><input id="selBballZone" type="color"></div>
+                <div><label>Warna free throw semicircle</label><input id="selBballFreeThrow" type="color"></div>
                 <div><label>Warna key / paint</label><input id="selBballKey" type="color"></div>
               </div>
               <label>Warna bulatan tengah</label>
@@ -849,6 +852,11 @@
                 <div id="selBballKeyPalette" class="palette"></div>
               </div>
 
+              <div id="selBballFreeThrowPaletteGroup" class="palette-group" style="display:none">
+                <div class="palette-heading">Warna free throw semicircle</div>
+                <small>Kawasan separuh bulatan di luar key / paint</small>
+                <div id="selBballFreeThrowPalette" class="palette"></div>
+              </div>
               <div id="selBballCenterPaletteGroup" class="palette-group" style="display:none">
                 <div class="palette-heading">5. Warna bulatan tengah</div>
                 <small>Bulatan di tengah court Basketball</small>
