@@ -359,13 +359,14 @@ function drawReferenceInternalDimensions(ctx,c,box){
     if(visible("mark4Right"))h(a.x1-a.mark4-adj,a.x1,cy,a.mark4+adj);
     if(visible("mark7Right"))h(a.x1-a.mark7-adj,a.x1,H*.70,a.mark7+adj);
     if(t==="handball"&&visible("substitutionLeft"))h(cx-4.5,cx,H*.88,4.5);
-  }else if(t==="basketball"||t==="basketball_custom"||t==="half_basketball"){
-    const half=t==="half_basketball",bg=half?{keyDepth:5.8,keyHalfHeight:2.45,hoopOffset:1.575,freeThrowR:1.8,restrictedR:1.25,centerR:1.8}:basketballGeometry(c,t==="basketball"?0:m);
+  }else if(t==="basketball"||t==="basketball_v2"||t==="basketball_custom"||t==="half_basketball"){
+    const half=t==="half_basketball",bg=half?{keyDepth:5.8,keyHalfHeight:2.45,hoopOffset:1.575,freeThrowR:1.8,restrictedR:1.25,centerR:1.8}:basketballGeometry(c,(t==="basketball"||t==="basketball_v2")?0:m);
     if(visible("keyLeft")){h(0,bg.keyDepth,cy-bg.keyHalfHeight,bg.keyDepth);v(cy-bg.keyHalfHeight,cy+bg.keyHalfHeight,bg.keyDepth,2*bg.keyHalfHeight);}
+    if(t==="basketball_v2"&&visible("keyLeft"))v(cy-bg.keyBaselineHalfHeight,cy+bg.keyBaselineHalfHeight,0,2*bg.keyBaselineHalfHeight);
     if(!half&&visible("centerCircle"))dim(cx-bg.centerR,cy,cx+bg.centerR,cy,2*bg.centerR,"D ",0,-28);
     if(visible("freeThrowSolidLeft"))radius(bg.keyDepth,cy,bg.freeThrowR,Math.PI/5);
     if(visible("restrictedLeft"))radius(bg.hoopOffset,cy,bg.restrictedR,-Math.PI/4);
-    if(t==="basketball"&&visible("threePointRight"))radius(W-bg.hoopOffset,cy,6.75,Math.PI*.78);
+    if((t==="basketball"||t==="basketball_v2")&&visible("threePointRight"))radius(W-bg.hoopOffset,cy,6.75,Math.PI*.78);
   }
   ctx.restore();
   return drawn.length;
