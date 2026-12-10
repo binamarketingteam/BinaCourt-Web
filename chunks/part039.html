@@ -159,3 +159,184 @@ async function buildBinaPdfContents(flatPages,refCount){
   sync();
 })();
 </script>
+
+<style>
+#mobileEditToolbar{grid-template-columns:1.15fr repeat(6,1fr)}
+#mobileBrandButton{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+#mobileEditToolbar.bc-brand-multi{grid-template-columns:1fr;width:min(240px,calc(100vw - 40px))}
+#mobileEditToolbar.bc-brand-multi>button:not(#mobileBrandButton):not(#mobileEditToolbarDragHandle){display:none}
+#bcBulkBrandDialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 28px));max-height:88vh;overflow:auto;padding:20px;border:1px solid #d6dfe9;border-radius:16px;background:#fff;color:#152238;box-shadow:0 18px 70px #0f172a45;z-index:99999}
+#bcBulkBrandDialog::backdrop{background:#0f172a65}
+#bcBulkBrandDialog .bc-brand-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#bcBulkBrandDialog .bc-brand-head strong{font-size:18px}
+#bcBulkBrandDialog .bc-brand-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#bcBulkBrandDialog .bc-brand-actions button{width:auto;padding:7px 10px;font-size:11px}
+#bcBulkBrandDialog .bc-brand-list{max-height:36vh;overflow:auto;border:1px solid #dce3eb;border-radius:8px}
+#bcBulkBrandDialog .bc-brand-page{font-weight:700;font-size:11px;background:#f0f4f8;padding:7px 10px}
+#bcBulkBrandDialog .bc-brand-row{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:0;border-bottom:1px solid #edf0f4;cursor:pointer;font-size:12px}
+#bcBulkBrandDialog .bc-brand-row input{width:16px;height:16px;margin:0;flex:none}
+#bcBulkBrandDialog .bc-brand-row span:first-of-type{flex:1}
+#bcBulkBrandDialog .bc-brand-current{font-size:10px;white-space:nowrap;color:#526175}
+#bcBulkBrandDialog .bc-brand-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+#bcBulkBrandDialog .bc-brand-foot button{width:auto}
+#bcBulkBrandDialog select{width:100%;margin:5px 0 9px}
+@media(max-width:680px){#mobileEditToolbar{grid-template-columns:repeat(4,minmax(0,1fr))}#mobileEditToolbar.bc-brand-multi{width:auto}#bcBulkBrandDialog{padding:13px}}
+</style>
+<script>
+(function setupBulkBrandEditor(){
+  "use strict";
+  const el=id=>document.getElementById(id);
+  if(el("bcBulkBrandDialog"))return;
+  const toolbar=el("mobileEditToolbar");
+  if(!toolbar)return;
+  const quick=document.createElement("button");
+  quick.id="mobileBrandButton";quick.type="button";quick.title="Tukar jenama court dipilih";
+  quick.innerHTML='<span class="mobile-tool-icon">▧</span><span>Brand</span>';
+  toolbar.insertBefore(quick,el("mobileDuplicateButton"));
+  const bulk=document.createElement("button");
+  bulk.id="bcBulkBrandButton";bulk.type="button";bulk.className="secondary";
+  bulk.textContent="Bulk Change Brand";bulk.title="Tukar jenama court, walkway atau shape dalam pilihan projek";
+  bulk.style.cssText="padding:6px 9px;font-size:11px;font-weight:700;white-space:nowrap";
+  const anchor=el("artworkPickAll")||el("fitSiteView");
+  anchor.insertAdjacentElement("afterend",bulk);
+  const dialog=document.createElement("dialog");
+  dialog.id="bcBulkBrandDialog";
+  dialog.innerHTML='<div class="bc-brand-head"><strong>Bulk Change Brand</strong><button type="button" class="secondary" id="bcBrandClose" aria-label="Tutup" style="width:auto">×</button></div>'+
+  '<p style="font-size:12px;margin:9px 0;color:#526175">Tukar jenama tanpa mengubah warna HEX, saiz, posisi, layer atau marking.</p>'+
+  '<label for="bcBrandScope">Skop perubahan</label><select id="bcBrandScope"><option value="current">Option semasa sahaja</option><option value="group">Kesemua Option dalam Group</option><option value="project">Keseluruhan Project</option></select>'+
+  '<label for="bcBrandTarget">Tukar jenama kepada</label><select id="bcBrandTarget"><option value="duracourt">Duracourt</option><option value="primacourt">Primacourt</option><option value="terracourt">Terracourt</option></select>'+
+  '<div class="bc-brand-actions"><button id="bcBrandAll" type="button" class="secondary">Select All</button><button id="bcBrandNone" type="button" class="secondary">Unselect All</button><select id="bcBrandExcludeType" aria-label="Jenis court untuk dikecualikan" style="width:auto;max-width:150px;margin:0"><option value="">Kecuali jenis court…</option></select><button id="bcBrandExclude" type="button" class="secondary">Exclude</button></div>'+
+  '<div id="bcBrandRows" class="bc-brand-list"></div><p id="bcBrandCount" style="font-size:12px;color:#334155;margin:10px 0 3px" aria-live="polite"></p>'+
+  '<small style="color:#64748b">Objek locked tidak diubah. Warna yang tiada dalam palette jenama baharu kekal sebagai warna custom; semak ketersediaan sebelum order.</small>'+
+  '<div class="bc-brand-foot"><button id="bcBrandCancel" class="secondary" type="button">Cancel</button><button id="bcBrandApply" type="button">Apply Brand</button></div>';
+  document.body.appendChild(dialog);
+  let entries=[],checked=new Set(),initialCourtIds=new Set(),openedGroup=0,openedOption=0,quickMode=false;
+  function pageEntries(page,g,o,groupName){
+    if(!page||page.pageKind==="blank")return [];
+    const rows=[];
+    const add=(kind,obj,label,brand,type="",locked=false)=>{
+      const id=kind==="site"?"site":String(obj.id);
+      rows.push({key:g+":"+o+":"+kind+":"+id,g,o,groupName,kind,id,label,brand:normalizeBrand(brand,state.brand),type,locked:!!locked,hidden:!!obj.hidden});
+    };
+    if(page.siteShapeMode==="custom"){
+      (page.siteAreas||[]).forEach(a=>add("area",a,a.name||"Site Area",a.brand||page.siteBrand,"",a.locked));
+    }else add("site",{},"Kawasan / Walkway",page.siteBrand);
+    (page.courts||[]).forEach(c=>{
+      const name=COURT_TYPES[c.type]?.name||c.type||"Court";
+      add("court",c,c.name&&c.name!==name?c.name+" · "+name:name,c.brand,c.type,c.locked);
+    });
+    (page.shapeAnnotations||[]).filter(s=>!s.decorative).forEach(s=>add("shape",s,s.name||("Shape "+s.id),s.brand,"",s.locked));
+    return rows;
+  }
+  function buildEntries(){
+    const g0=state.projectGroup-1,o0=state.projectOption-1,scope=el("bcBrandScope").value;
+    const result=[];
+    state.optionGroups.forEach((group,g)=>{
+      if(scope!=="project"&&g!==g0)return;
+      const pages=g===g0?state.optionPages:group.optionPages;
+      (pages||[]).forEach((p,o)=>{
+        if(scope==="current"&&o!==o0)return;
+        result.push(...pageEntries(g===g0&&o===o0?state:p,g,o,group.name));
+      });
+    });
+    return result;
+  }
+  function updateCount(){
+    const target=el("bcBrandTarget").value;
+    const picked=entries.filter(e=>checked.has(e.key)&&!e.locked);
+    const change=picked.filter(e=>e.brand!==target);
+    el("bcBrandCount").textContent=picked.length+" dipilih · "+change.length+" akan bertukar kepada "+productBrandName(target);
+    el("bcBrandApply").disabled=!change.length;
+  }
+  function renderList(){
+    const list=el("bcBrandRows");list.replaceChildren();
+    let lastPage="";
+    entries.forEach(e=>{
+      const page=e.g+":"+e.o;
+      if(page!==lastPage){
+        const title=document.createElement("div");title.className="bc-brand-page";
+        title.textContent=e.groupName+" / Option "+(e.o+1);list.appendChild(title);lastPage=page;
+      }
+      const label=document.createElement("label");label.className="bc-brand-row";
+      const input=document.createElement("input");input.type="checkbox";input.checked=checked.has(e.key);input.disabled=e.locked;
+      input.addEventListener("change",()=>{if(input.checked)checked.add(e.key);else checked.delete(e.key);updateCount()});
+      const name=document.createElement("span");name.textContent=e.label+(e.locked?" (Locked)":"")+(e.hidden?" (Hidden)":"");
+      const b=document.createElement("span");b.className="bc-brand-current";b.textContent=productBrandName(e.brand);
+      label.append(input,name,b);list.appendChild(label);
+    });
+    if(!entries.length)list.textContent="Tiada court atau kawasan dalam skop ini.";
+    const sel=el("bcBrandExcludeType"),prev=sel.value;
+    sel.replaceChildren(new Option("Kecuali jenis court…",""));
+    [...new Set(entries.filter(e=>e.kind==="court").map(e=>e.type))].forEach(t=>sel.add(new Option(COURT_TYPES[t]?.name||t,t)));
+    if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+    updateCount();
+  }
+  function open(fromQuick){
+    if(dialog.open)return;
+    closeMobileColourSheet();closeQuickMatchSheet();closeLineControlSheet();
+    saveCurrentGroupToStore();
+    openedGroup=state.projectGroup;openedOption=state.projectOption;quickMode=fromQuick;
+    initialCourtIds=new Set(selectedCourts().map(c=>String(c.id)));
+    el("bcBrandScope").value="current";
+    entries=buildEntries();
+    checked=new Set(entries.filter(e=>!e.locked&&e.kind==="court"&&initialCourtIds.has(e.id)).map(e=>e.key));
+    if(!fromQuick&&!checked.size)checked.clear();
+    const initial=entries.find(e=>checked.has(e.key))?.brand||normalizeBrand(state.brand);
+    el("bcBrandTarget").value=initial==="primacourt"?"duracourt":"primacourt";
+    renderList();dialog.showModal();
+  }
+  function close(){if(dialog.open)dialog.close()}
+  function resolve(e){
+    const g0=state.projectGroup-1,o0=state.projectOption-1;
+    const page=e.g===g0?(e.o===o0?state:state.optionPages[e.o]):state.optionGroups[e.g]?.optionPages?.[e.o];
+    if(!page||page.pageKind==="blank")return null;
+    if(e.kind==="site")return {page,obj:page,prop:"siteBrand"};
+    const arr=e.kind==="court"?page.courts:e.kind==="area"?page.siteAreas:page.shapeAnnotations;
+    const obj=(arr||[]).find(c=>String(c.id)===e.id);
+    if(!obj||obj.locked||(e.kind==="shape"&&obj.decorative))return null;
+    return {page,obj,prop:"brand"};
+  }
+  function apply(){
+    if(state.projectGroup!==openedGroup||state.projectOption!==openedOption){close();return}
+    const target=normalizeBrand(el("bcBrandTarget").value);
+    const picked=entries.filter(e=>checked.has(e.key)&&!e.locked);
+    // Current working page and other stored pages are separate objects.
+    // Resolve by explicit group + option + object id; never assume matching IDs across options.
+    const jobs=picked.map(resolve).filter(Boolean);
+    let changed=0;
+    jobs.forEach(({obj,prop})=>{if(normalizeBrand(obj[prop],state.brand)!==target){obj[prop]=target;changed++}});
+    close();if(!changed)return;
+    if(el("siteBrandSystem"))el("siteBrandSystem").value=siteBrand();
+    if(el("selBrandSystem")&&selected())el("selBrandSystem").value=brandForCourt(selected());
+    initPalettes();renderMobileColourPalette();
+    render();commitHistory();
+  }
+  quick.addEventListener("click",()=>open(true));
+  bulk.addEventListener("click",()=>open(false));
+  el("bcBrandClose").addEventListener("click",close);
+  el("bcBrandCancel").addEventListener("click",close);
+  el("bcBrandScope").addEventListener("change",()=>{
+    const old=new Set(checked);entries=buildEntries();
+    checked=new Set(entries.filter(e=>!e.locked&&old.has(e.key)).map(e=>e.key));renderList();
+  });
+  el("bcBrandTarget").addEventListener("change",updateCount);
+  el("bcBrandAll").addEventListener("click",()=>{checked=new Set(entries.filter(e=>!e.locked).map(e=>e.key));renderList()});
+  el("bcBrandNone").addEventListener("click",()=>{checked.clear();renderList()});
+  el("bcBrandExclude").addEventListener("click",()=>{
+    const type=el("bcBrandExcludeType").value;if(!type)return;
+    entries.filter(e=>e.kind==="court"&&e.type===type).forEach(e=>checked.delete(e.key));renderList();
+  });
+  el("bcBrandApply").addEventListener("click",apply);
+  const oldUpdate=updateMobileEditorUI;
+  updateMobileEditorUI=function(){
+    const result=oldUpdate.apply(this,arguments);
+    const courts=selectedCourts();
+    const multi=courts.length>1&&isQuickEditorAvailable();
+    toolbar.classList.toggle("bc-brand-multi",multi);
+    if(multi)toolbar.classList.add("show");
+    quick.disabled=!courts.some(c=>!c.locked&&!c.hidden);
+    return result;
+  };
+  updateMobileEditorUI();
+})();
+</script>
