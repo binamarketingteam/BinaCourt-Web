@@ -663,34 +663,43 @@ async function buildCourtReferencePages(groups){
     for(let i=0;i<batch.length;i++){
       const c=batch[i],col=i%cols,row=Math.floor(i/cols),x=batch.length===3&&i===2?(3508-cellW)/2:120+col*(cellW+60),y=255+row*(cellH+65);
       const pref=courtDimensionPreference(c),detailed=pref==="detailed"||(pref==="inherit"&&defaultDetailed);
-      const data=courtReferenceSource(c),dims=referenceCourtDimensions(c);
+      const data=courtReferenceSource(c),actualDims=referenceCourtDimensions(c);
       ctx.textAlign="center";ctx.fillStyle="#172033";ctx.font="bold 44px Arial";
       const name=String(COURT_TYPES[c.type]?.name||c.name||c.type).toUpperCase();ctx.fillText(name,x+cellW/2,y+58,cellW-40);
       ctx.font="28px Arial";ctx.fillStyle="#475467";
       const type=c.type==="takraw"?"sepak_takraw":c.type;
       // Futsal technical reference is independent of adjustable project markings.
       const futsalReference=type==="futsal"||type==="futsal_custom";
+      let futsalRange=false;
+      if(futsalReference){try{futsalRange=localStorage.getItem("binaCourtFutsalReferenceSizeV1")==="range"}catch(_){}}
+      // Range uses the existing standard reference dimensions in metres.
+      const dims=futsalRange?["25–42 m","16–25 m"]:actualDims;
+
       const volleyballReference=type==="volleyball";
       const pdfRef=detailed&&(futsalReference||volleyballReference||!data.modified)?BINA_PDF_COURT_REFERENCE[futsalReference?"futsal":type]:null;
       if(pdfRef){
         // Anchor drawing directly below title, then anchor note to drawing bottom.
         const refTop=futsalReference||(volleyballReference&&data.modified)?133:96;
         if(futsalReference||(volleyballReference&&data.modified)){
-          ctx.fillText(data.modified?"STANDARD MARKING - PROJECT MARKINGS MAY DIFFER":"STANDARD MARKING - NOT TO SCALE",x+cellW/2,y+98,cellW-40);
+          ctx.fillText(futsalReference?(futsalRange?"STANDARD MIN / MAX RANGE - NOT TO SCALE":data.modified?"ACTUAL PROJECT SIZE - STANDARD MARKINGS MAY DIFFER":"ACTUAL PROJECT SIZE - STANDARD MARKINGS"):(data.modified?"STANDARD MARKING - PROJECT MARKINGS MAY DIFFER":"STANDARD MARKING - NOT TO SCALE"),x+cellW/2,y+98,cellW-40);
         }
         const maxW=cellW-60,maxH=Math.min(cellH-refTop-60,rows===1?1400:900);
         const k=Math.min(maxW/pdfRef[0],maxH/pdfRef[1]);
         const refW=pdfRef[0]*k,refH=pdfRef[1]*k,refY=y+refTop;
         // Outer labels are the project size; the technical diagram is a standard reference.
         const outerLabels=futsalReference||(volleyballReference&&data.modified)||state.measurementUnit==="ft"?dims:null;
-        drawBinaPdfReference(ctx,pdfRef,x+(cellW-refW)/2,refY,refW,refH,outerLabels,courtDimensionLabelOverrides(futsalReference?"futsal":type));
+        const overrides={...courtDimensionLabelOverrides(futsalReference?"futsal":type)};
+        // Explicit futsal size mode takes priority over saved outer-label overrides.
+        if(futsalReference){delete overrides[0];delete overrides[1];}
+        drawBinaPdfReference(ctx,pdfRef,x+(cellW-refW)/2,refY,refW,refH,outerLabels,overrides);
         ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";ctx.textBaseline="alphabetic";
         ctx.fillText("Reference line: "+(futsalReference?"8 cm | Penalty spot Ø 0.12 m (R 0.06 m)":data.ref[1]),x+cellW/2,refY+refH+45,cellW-40);
         continue;
       }
-      if(data.modified&&!isNominalMixedReference(c))ctx.fillText("CUSTOM / PROJECT LAYOUT",x+cellW/2,y+98);
+      if(futsalRange)ctx.fillText("STANDARD MIN / MAX RANGE - PROJECT OUTLINE FOR REFERENCE ONLY",x+cellW/2,y+98,cellW-40);
+      else if(data.modified&&!isNominalMixedReference(c))ctx.fillText("CUSTOM / PROJECT LAYOUT",x+cellW/2,y+98);
       const img=await referenceCourtImage(c);
-      const drawingTop=data.modified&&!isNominalMixedReference(c)?155:130;
+      const drawingTop=futsalRange||(data.modified&&!isNominalMixedReference(c))?155:130;
       const dwMax=cellW-185,dhMax=Math.min(cellH-drawingTop-85,rows===1?1400:900);
       const scale=Math.min(dwMax/img.width,dhMax/img.height);
       const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+drawingTop;
