@@ -258,7 +258,7 @@ function drawMixedReferenceMarkings(g,c){
 }
 async function referenceCourtImage(c){
   const copy=cloneData(c);copy.line="#ffffff";copy.fill="#818588";copy.lineOnly=false;
-  const pad=Math.max(.48,Math.min(copy.w,copy.h)*.045);
+  const pad=copy.type==="volleyball"?1.85:Math.max(.48,Math.min(copy.w,copy.h)*.045);
   const root=ns("svg",{xmlns:"http://www.w3.org/2000/svg",viewBox:`${-pad} ${-pad} ${copy.w+2*pad} ${copy.h+2*pad}`,width:1800,height:Math.max(1,Math.round(1800*(copy.h+2*pad)/(copy.w+2*pad)))});
   root.appendChild(ns("rect",{x:0,y:0,width:copy.w,height:copy.h,fill:"#818588"}));
   const g=ns("g",{});
@@ -431,6 +431,22 @@ basketball:[848,477,
 "424,34,0,28m|48,238,-90,15m|86,162,0,0.1m|424,247,0,3.6 m|166,458,0,8.325 m|131,154,0,5.8 m|702,156,0,4.6 m|185,238,0,6.75 m|71,252,0,1.2 m|75,217,0,1.575 m|78,320,0,1.75 m|111,288,0,0.85 m|145,319,0,0.85 m|167,288,0,0.85 m|128,335,0,0.4 m|734,241,18,1.25 m|28,239,-90,4.9 m|232,170,0,1.8 m|87,52,90,0.9 m",10,null,
 "208,190 189,194 174,204 164,220 160,238 164,256 174,272 189,282 208,285;641,190 659,194 674,204 685,220 688,238 685,256 674,272 659,282 641,285"]
 };
+// Extend the original volleyball reference panel, preserving its 18 x 9 m drawing scale.
+(function expandVolleyballReference(){
+  const ref=BINA_PDF_COURT_REFERENCE.volleyball;
+  ref[1]=700;
+  const moveY=(y,dimension)=>y+85+(dimension?(y<40?-90:y>395?75:0):0);
+  const shiftPaths=(str,dimension)=>str.split(";").map(path=>path.split(" ").map(p=>{
+    const [x,y]=p.split(",").map(Number);return x+","+moveY(y,dimension);
+  }).join(" ")).join(";");
+  ref[2]=shiftPaths(ref[2],false);
+  ref[3]=shiftPaths(ref[3],true);
+  ref[4]=ref[4].split("|").map(item=>{
+    const [x,y,angle,...text]=item.split(",");
+    return [x,moveY(Number(y),true),angle,...text].join(",");
+  }).join("|")+"|578,95,-90,1.75 m";
+  ref[5]=4;ref[6]=[434,109,496];
+})();
 function drawBinaPdfReference(ctx,ref,x,y,w,h,outerLabels=null,labelOverrides={}){
   const [rw,rh,white,dark,labels,page,net,dashed]=ref;
   const k=Math.min(w/rw,h/rh);
@@ -448,6 +464,20 @@ function drawBinaPdfReference(ctx,ref,x,y,w,h,outerLabels=null,labelOverrides={}
     ctx.stroke();ctx.setLineDash([]);
   }
   paths(white,"#ffffff",page<=4?2.6:2.1);
+  if(page===4){
+    const scale=(785-83)/18,top=129,bottom=477;
+    ctx.fillStyle="#ffffff";
+    for(const x of [316,552])for(let i=0;i<5;i++){
+      const gap=(.20+i*.35)*scale,run=.15*scale,width=.05*scale;
+      ctx.fillRect(x-width/2,top-gap-run,width,run);
+      ctx.fillRect(x-width/2,bottom+gap,width,run);
+    }
+    // Overall extension dimension, with arrow ticks and a separate enlarged dash detail.
+    ctx.strokeStyle="#172033";ctx.lineWidth=1.1;ctx.beginPath();
+    const dy=top-1.75*scale;
+    ctx.moveTo(568,dy);ctx.lineTo(568,top);
+    ctx.moveTo(562,dy);ctx.lineTo(574,dy);ctx.moveTo(562,top);ctx.lineTo(574,top);ctx.stroke();
+  }
   if(page===9){
     // Smooth analytic Futsal geometry in the nominal 40 x 20 m reference.
     // Retain original straight lines and dimension positions; no faceted paths.
@@ -499,6 +529,32 @@ function drawBinaPdfReference(ctx,ref,x,y,w,h,outerLabels=null,labelOverrides={}
       ctx.beginPath();ctx.arc(x,247,spotR,0,Math.PI*2);ctx.fill();
     }
   }
+  if(page===4){
+    // Enlarged schematic (not to scale with the main court).
+    ctx.save();
+    ctx.fillStyle="#f6f7f8";ctx.fillRect(70,584,729,104);
+    ctx.fillStyle="#172033";ctx.textAlign="left";ctx.font="bold 15px Arial";
+    ctx.fillText("ATTACK LINE EXTENSION - DETAIL",85,602);
+    const sx=105,sy=628,dash=30,gap=40;
+    ctx.fillStyle="#344054";
+    for(let i=0;i<5;i++)ctx.fillRect(sx+gap+i*(dash+gap),sy,dash,10);
+    ctx.strokeStyle="#344054";ctx.lineWidth=1;ctx.beginPath();
+    ctx.moveTo(sx,sy-5);ctx.lineTo(sx,sy+28);
+    ctx.moveTo(sx+gap,sy-3);ctx.lineTo(sx+gap,sy-12);ctx.lineTo(sx+gap+dash,sy-12);ctx.lineTo(sx+gap+dash,sy-3);
+    ctx.moveTo(sx+gap+dash,sy+13);ctx.lineTo(sx+gap+dash,sy+22);ctx.lineTo(sx+gap+dash+gap,sy+22);ctx.lineTo(sx+gap+dash+gap,sy+13);
+    ctx.moveTo(sx,sy+29);ctx.lineTo(sx,sy+38);ctx.lineTo(sx+350,sy+38);ctx.lineTo(sx+350,sy+29);
+    ctx.moveTo(sx+357,sy);ctx.lineTo(sx+365,sy);ctx.lineTo(sx+365,sy+10);ctx.lineTo(sx+357,sy+10);
+    ctx.stroke();
+    ctx.fillStyle="#172033";ctx.textAlign="center";ctx.font="12px Arial";
+    ctx.fillText("15 cm",sx+gap+dash/2,sy-15);
+    ctx.fillText("20 cm",sx+gap+dash+gap/2,sy+34);
+    ctx.fillText("1.75 m total (including initial 20 cm gap)",sx+175,sy+53);
+    ctx.textAlign="left";ctx.fillText("5 cm",sx+372,sy+9);
+    ctx.font="bold 13px Arial";ctx.fillText("5 dashes per extension",565,sy+5);
+    ctx.font="12px Arial";ctx.fillText("Length: 15 cm | Width: 5 cm",565,sy+23);
+    ctx.fillText("Gap: 20 cm | Total: 1.75 m",565,sy+40);
+    ctx.restore();
+  }
   for(const [index,item] of labels.split("|").entries()){
     const [lx,ly,angle,originalText]=item.split(",");
     const txt=labelOverrides[index] || (outerLabels && index<2 ? outerLabels[index] : originalText);
@@ -525,7 +581,7 @@ function courtDimensionLabelOverrides(type){
   const names={
     sepak_takraw:["Overall length","Overall width","Service offset","Service vertical distance","Service circle radius","Quarter-circle radius","Centre to service"],
     badminton:["Overall length","Overall width","Long service offset","Service interval","Short service offset"],
-    volleyball:["Overall length","Overall width","Back zone","Attack line to centre"],
+    volleyball:["Overall length","Overall width","Back zone","Attack line to centre","Extension length"],
     netball:["Overall length","Overall width","Centre circle diameter","Third length","Goal circle radius"],
     tennis:["Overall length","Overall width","Service line to net","Singles width"],
     pickleball:["Overall length","Overall width","Service area length","Non-volley zone"],
@@ -638,7 +694,7 @@ async function buildCourtReferencePages(groups){
       const scale=Math.min(dwMax/img.width,dhMax/img.height);
       const dw=img.width*scale,dh=img.height*scale,dx=x+(cellW-dw)/2,dy=y+drawingTop;
       ctx.drawImage(img,dx,dy,dw,dh);
-      const pad=Math.max(.48,Math.min(c.w,c.h)*.045),px=dw*pad/(c.w+2*pad),py=dh*pad/(c.h+2*pad);
+      const pad=c.type==="volleyball"?1.85:Math.max(.48,Math.min(c.w,c.h)*.045),px=dw*pad/(c.w+2*pad),py=dh*pad/(c.h+2*pad);
       const left=dx+px,right=dx+dw-px,top=dy+py,bottom=dy+dh-py;
       ctx.strokeStyle="#344054";ctx.lineWidth=3;
       function segment(a,b,d,e){ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(d,e);ctx.stroke();}
