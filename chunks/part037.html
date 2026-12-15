@@ -175,6 +175,13 @@ function syncCourtReferenceSettings(){
   if($("courtReferenceLimit")) {$("courtReferenceLimit").value=String(limit);$("courtReferenceLimit").disabled=!enabled;}
   if($("courtReferenceMode")) {$("courtReferenceMode").value=mode;$("courtReferenceMode").disabled=!enabled;}
 }
+function courtDimensionPreference(c){
+  try{
+    const prefs=JSON.parse(localStorage.getItem("binaCourtDimensionTypePrefsV1")||"{}")||{};
+    const value=prefs[c.type]||(c.type==="takraw"?prefs.sepak_takraw:null);
+    return ["overall","detailed","off"].includes(value)?value:"inherit";
+  }catch(_){return "inherit";}
+}
 function collectCourtReferenceLayouts(groups){
   const unique=new Map();
   for(const group of groups||[]) for(const page of group.optionPages||[]){
@@ -187,7 +194,7 @@ function collectCourtReferenceLayouts(groups){
       const type=c.type==="takraw"?"sepak_takraw":c.type;
       const key=JSON.stringify([type,+c.w.toFixed(6),+c.h.toFixed(6),visibility,c.showNet!==false,!!c.showHalfCenterCircle,
         type==="futsal"?[futsalDDepthForCourt(c),futsalDVerticalRadiusForCourt(c),futsalCenterCircleRadiusForCourt(c)]:null]);
-      if(!unique.has(key)) unique.set(key,c);
+      if(courtDimensionPreference(c)!=="off"&&!unique.has(key)) unique.set(key,c);
     }
   }
   return [...unique.values()];
@@ -508,7 +515,7 @@ function drawBinaPdfReference(ctx,ref,x,y,w,h,outerLabels=null){
 async function buildCourtReferencePages(groups){
   if(state.courtReferenceEnabled===false)return [];
   const limit=Math.min(4,Math.max(1,Math.floor(Number(state.courtReferenceLimit)||4)));
-  const detailed=state.courtReferenceMode!=="overall";
+  const defaultDetailed=state.courtReferenceMode!=="overall";
   const batches=referencePageBatches(collectCourtReferenceLayouts(groups),limit);
   const pages=[];
   for(let pi=0;pi<batches.length;pi++){
@@ -520,6 +527,7 @@ async function buildCourtReferencePages(groups){
     const cols=batch.length===1?1:2,rows=batch.length<=2?1:2,cellW=(3268-60*(cols-1))/cols,cellH=(2080-65*(rows-1))/rows;
     for(let i=0;i<batch.length;i++){
       const c=batch[i],col=i%cols,row=Math.floor(i/cols),x=batch.length===3&&i===2?(3508-cellW)/2:120+col*(cellW+60),y=255+row*(cellH+65);
+      const pref=courtDimensionPreference(c),detailed=pref==="detailed"||(pref==="inherit"&&defaultDetailed);
       const data=courtReferenceSource(c),dims=referenceCourtDimensions(c);
       ctx.textAlign="center";ctx.fillStyle="#172033";ctx.font="bold 44px Arial";
       const name=String(COURT_TYPES[c.type]?.name||c.name||c.type).toUpperCase();ctx.fillText(name,x+cellW/2,y+58,cellW-40);
