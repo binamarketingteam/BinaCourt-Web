@@ -349,14 +349,14 @@ async function buildBinaPdfContents(flatPages,refCount){
   if(!host||el("bcHandballDimensions"))return;
   const panel=document.createElement("div");panel.id="bcHandballDimensions";panel.hidden=true;
   panel.style.cssText="border:1px solid #d0d5dd;border-radius:9px;padding:9px;margin:9px 0;background:#f8fafc";
-  panel.innerHTML='<strong style="font-size:12px">Handball Custom – Internal Dimensions (m)</strong><div class="hint">Ukuran sebenar garisan di kedua-dua hujung court. Tinggi gol ialah maklumat spesifikasi, bukan ukuran pelan 2D.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px" id="bcHbFields"></div><div class="row" style="margin-top:8px"><button type="button" class="secondary" id="bcHbApply">Apply dimensions</button><button type="button" class="secondary" id="bcHbPreset">Preset 26 × 17 m</button></div><div class="row" style="margin-top:6px"><button type="button" class="secondary" id="bcHbReset">Reset automatic</button></div><div class="hint" id="bcHbStatus" role="status"></div>';
+  panel.innerHTML='<strong style="font-size:12px">Handball Custom – Internal Dimensions (m)</strong><div class="hint">Ukuran sebenar garisan di kedua-dua hujung court. Tinggi gol ialah maklumat spesifikasi, bukan ukuran pelan 2D.</div><div style="margin-top:10px;border:1px solid #d0d5dd;border-radius:9px;background:#e7ebee;padding:7px"><svg id="bcHbPreview" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Live handball court preview" style="width:100%;height:auto;display:block"></svg><div id="bcHbPreviewNote" style="text-align:center;font-size:11px;color:#344054;padding:5px 0"></div></div><div style="display:grid;gap:9px;margin-top:12px" id="bcHbFields"></div><div class="hint">Tarik slider atau taip nilai tepat (meter). Preview dikemas kini secara langsung; Apply dimensions menyimpan perubahan ke court sebenar.</div><div class="row" style="margin-top:8px"><button type="button" class="secondary" id="bcHbApply">Apply dimensions</button><button type="button" class="secondary" id="bcHbPreset">Preset 26 × 17 m</button></div><div class="row" style="margin-top:6px"><button type="button" class="secondary" id="bcHbReset">Reset automatic</button></div><div class="hint" id="bcHbStatus" role="status"></div>';
   const sizeEditor=el("selCourtSizeEditor");
   const home=sizeEditor||host;
   home.after(panel);
   const toolbar=el("mobileEditToolbar");
   const quick=document.createElement("button");quick.type="button";quick.id="bcHbQuickDimensions";quick.title="Adjust Handball Custom internal dimensions";quick.innerHTML='<span class="mobile-tool-icon">↔</span><span>Dimensions</span>';quick.style.display="none";
   if(toolbar)toolbar.insertBefore(quick,el("mobileMatchButton")||null);
-  const dialog=document.createElement("dialog");dialog.id="bcHbDimensionDialog";dialog.style.cssText="width:min(460px,92vw);max-height:85vh;overflow:auto;padding:16px;border:1px solid #d0d5dd;border-radius:14px;background:#fff;color:#172033;box-shadow:0 12px 40px #0003";
+  const dialog=document.createElement("dialog");dialog.id="bcHbDimensionDialog";dialog.style.cssText="width:min(540px,92vw);max-height:88vh;overflow:auto;padding:16px;border:1px solid #d0d5dd;border-radius:14px;background:#fff;color:#172033;box-shadow:0 12px 40px #0003";
   dialog.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong>Handball Custom Dimensions</strong><button type="button" id="bcHbClose" class="secondary" style="width:auto">Close ×</button></div>';
   document.body.appendChild(dialog);
   el("bcHbClose").onclick=()=>dialog.close();
@@ -364,9 +364,14 @@ async function buildBinaPdfContents(flatPages,refCount){
   quick.onclick=()=>{const c=selected();if(c?.type!=="handball_custom"||c.locked||selectedCourts().length!==1)return;dialog.appendChild(panel);panel.hidden=false;panel.style.display="block";fill(values(c));el("bcHbStatus").textContent="";dialog.showModal()};
   const keys=[["goalArea","Goal area / D"],["freeThrow","Free-throw line"],["penalty","Penalty line"],["goalkeeper","Goalkeeper line"],["goalWidth","Goal width"],["goalHeight","Goal height"]];
   for(const [key,label] of keys){
-    const wrap=document.createElement("label");wrap.textContent=label;
-    const input=document.createElement("input");input.type="number";input.min=".1";input.step=".05";input.id="bcHb_"+key;
-    wrap.appendChild(input);el("bcHbFields").appendChild(wrap);
+    const wrap=document.createElement("div");wrap.style.cssText="display:grid;gap:4px";
+    const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px";
+    const caption=document.createElement("label");caption.htmlFor="bcHb_"+key;caption.textContent=label+" (m)";caption.style.cssText="font-size:11px;font-weight:600;margin:0";
+    const input=document.createElement("input");input.type="number";input.min=".1";input.step="any";input.id="bcHb_"+key;input.style.cssText="width:88px;max-width:100%;height:30px;margin:0;text-align:right";
+    const slider=document.createElement("input");slider.type="range";slider.id="bcHbRange_"+key;slider.min=".1";slider.max="10";slider.step=".001";slider.setAttribute("aria-label",label+" in metres");slider.style.cssText="width:100%;height:22px;margin:0;accent-color:#185ca5;cursor:pointer";
+    row.append(caption,input);wrap.append(row,slider);el("bcHbFields").appendChild(wrap);
+    slider.addEventListener("input",()=>{input.value=String(Number(Number(slider.value).toFixed(3)));updateDraft()});
+    input.addEventListener("input",updateDraft);
   }
   let activeId=null;
   function values(c){
@@ -374,7 +379,49 @@ async function buildBinaPdfContents(flatPages,refCount){
     const a=sharedGoalAreaGeometry(c),offset=a.solidR*(a.depthFactor-1);
     return {goalArea:a.solidR*a.depthFactor,freeThrow:a.dashR*a.depthFactor,penalty:a.mark7+offset,goalkeeper:a.mark4+offset,goalWidth:a.goalWidth,goalHeight:2};
   }
-  function fill(v){for(const [key] of keys)el("bcHb_"+key).value=Number(Number(v[key]).toFixed(3))}
+  function readDraft(){return Object.fromEntries(keys.map(([k])=>[k,el("bcHb_"+k).valueAsNumber]))}
+  function fill(v){for(const [key] of keys)el("bcHb_"+key).value=Number(Number(v[key]).toFixed(3));updateDraft()}
+  function updateDraft(){
+    const c=selected();if(c?.type!=="handball_custom")return;
+    const raw=readDraft(),n=handballCustomDimensions({...c,handballDimensions:raw});if(!n)return;
+    const w=Number(c.w),h=Number(c.h);
+    const ranges={
+      goalArea:[Math.max(1,n.goalkeeper+.05),Math.min((h-.16-n.goalWidth)/2-.1,w/2-1.5,n.penalty-.05,n.freeThrow-.25)],
+      freeThrow:[Math.max(n.goalArea+.25,n.penalty+.05),w/2-.2],
+      penalty:[n.goalArea+.05,n.freeThrow-.05],
+      goalkeeper:[.1,n.goalArea-.05],
+      goalWidth:[1,Math.min(5,h-2,h-.16-2*(n.goalArea+.1))],
+      goalHeight:[.5,3]
+    };
+    for(const [k] of keys){
+      const slider=el("bcHbRange_"+k),[min,max]=ranges[k];
+      slider.min=String(min);slider.max=String(Math.max(min,max));slider.value=String(n[k]);
+    }
+    const valid=keys.every(([k])=>Number.isFinite(raw[k])&&Math.abs(raw[k]-n[k])<=.00001);
+    el("bcHbApply").disabled=!valid||!!c.locked;
+    el("bcHbStatus").textContent=valid?"": "Ukuran di luar had. Laraskan nilai supaya kawasan gol, penalti dan balingan percuma tidak bertindih. Preview menunjukkan nilai yang terhad.";
+    renderPreview(c,n,valid);
+  }
+  function renderPreview(c,n,valid){
+    const svg=el("bcHbPreview"),w=Number(c.w),h=Number(c.h),pad=Math.max(1.8,w*.065);
+    svg.setAttribute("viewBox",[-pad,-pad,w+pad*2,h+pad*2].join(" "));
+    svg.replaceChildren();
+    const sample={...c,handballDimensions:n,fill:c.fill||"#28598a",line:c.line||"#ffffff",handballDFill:c.handballDFill||"#a63c40",lineOnly:false,showOuterBoundary:true,lineVisibility:{}};
+    const add=(tag,attrs,text)=>{const node=ns(tag,attrs);if(text!==undefined)node.textContent=text;svg.appendChild(node);return node};
+    const clipId="bcHbPreviewClip";
+    const defs=ns("defs",{}),clip=ns("clipPath",{id:clipId});clip.appendChild(ns("rect",{x:0,y:0,width:w,height:h}));defs.appendChild(clip);svg.appendChild(defs);
+    const court=ns("g",{"clip-path":"url(#"+clipId+")"});court.appendChild(ns("rect",{x:0,y:0,width:w,height:h,fill:sample.fill}));
+    drawHandballColorZones(court,sample);
+    const marks=ns("g",{});drawMarkings(marks,sample);applyCourtLineVisibility(marks,sample);court.appendChild(marks);svg.appendChild(court);
+    const a=sharedGoalAreaGeometry(sample);
+    for(const x of [-.45,w])add("rect",{x,y:a.gpTop,width:.45,height:a.goalWidth,fill:"none",stroke:"#344054","stroke-width":.075});
+    const ink="#172033",fs=Math.max(.42,w*.025),line=(x1,y1,x2,y2)=>add("line",{x1,y1,x2,y2,stroke:ink,"stroke-width":.045});
+    const yy=-.85,xx=w+.9;line(0,yy,w,yy);line(0,yy-.18,0,yy+.18);line(w,yy-.18,w,yy+.18);line(xx,0,xx,h);line(xx-.18,0,xx+.18,0);line(xx-.18,h,xx+.18,h);
+    add("text",{x:w/2,y:yy-.19,fill:ink,"font-size":fs,"font-weight":"700","text-anchor":"middle"},Number(w.toFixed(3))+" m");
+    add("text",{x:xx+.3,y:h/2,fill:ink,"font-size":fs,"font-weight":"700","text-anchor":"middle",transform:"rotate(-90 "+(xx+.3)+" "+h/2+")"},Number(h.toFixed(3))+" m");
+    add("text",{x:a.x0+n.goalArea*.45,y:h/2,fill:"#fff","font-size":fs,"font-weight":"700","text-anchor":"middle",stroke:"#172033","stroke-width":.018,"paint-order":"stroke"},Number(n.goalArea.toFixed(3))+" m");
+    el("bcHbPreviewNote").textContent=(valid?"":"Adjusted preview · ")+"Ruang tengah antara kawasan gol: "+Number((w-2*(a.x0+n.goalArea)).toFixed(3))+" m";
+  }
   function sync(){
     const c=selected(),visible=c?.type==="handball_custom"&&!c.hidden&&selectedCourts().length===1;
     quick.style.display=visible?"":"none";quick.disabled=!visible||!!c?.locked;
@@ -382,7 +429,9 @@ async function buildBinaPdfContents(flatPages,refCount){
     panel.hidden=!visible;panel.style.display=visible?"block":"none";
     if(!visible){activeId=null;return}
     if(activeId!==c.id){activeId=c.id;fill(values(c));el("bcHbStatus").textContent=""}
-    for(const input of panel.querySelectorAll("input,button"))input.disabled=!!c.locked;
+    for(const input of panel.querySelectorAll("input,button")){if(input.id!=="bcHbApply")input.disabled=!!c.locked;}
+    const draft=readDraft(),normalized=handballCustomDimensions({...c,handballDimensions:draft});
+    el("bcHbApply").disabled=!!c.locked||!normalized||keys.some(([k])=>!Number.isFinite(draft[k])||Math.abs(normalized[k]-draft[k])>.00001);
   }
   function apply(v){
     const c=selected();if(c?.type!=="handball_custom"||c.locked)return;
