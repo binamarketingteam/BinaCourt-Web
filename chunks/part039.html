@@ -340,3 +340,55 @@ async function buildBinaPdfContents(flatPages,refCount){
   updateMobileEditorUI();
 })();
 </script>
+
+<script>
+(function setupHandballCustomDimensions(){
+  "use strict";
+  const el=id=>document.getElementById(id);
+  const host=el("selHandballWrap");
+  if(!host||el("bcHandballDimensions"))return;
+  const panel=document.createElement("div");panel.id="bcHandballDimensions";panel.hidden=true;
+  panel.style.cssText="border:1px solid #d0d5dd;border-radius:9px;padding:9px;margin:9px 0;background:#f8fafc";
+  panel.innerHTML='<strong style="font-size:12px">Handball Custom – Internal Dimensions (m)</strong><div class="hint">Ukuran sebenar garisan di kedua-dua hujung court. Tinggi gol ialah maklumat spesifikasi, bukan ukuran pelan 2D.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px" id="bcHbFields"></div><div class="row" style="margin-top:8px"><button type="button" class="secondary" id="bcHbApply">Apply dimensions</button><button type="button" class="secondary" id="bcHbPreset">Preset 26 × 17 m</button></div><div class="row" style="margin-top:6px"><button type="button" class="secondary" id="bcHbReset">Reset automatic</button></div><div class="hint" id="bcHbStatus" role="status"></div>';
+  host.after(panel);
+  const keys=[["goalArea","Goal area / D"],["freeThrow","Free-throw line"],["penalty","Penalty line"],["goalkeeper","Goalkeeper line"],["goalWidth","Goal width"],["goalHeight","Goal height"]];
+  for(const [key,label] of keys){
+    const wrap=document.createElement("label");wrap.textContent=label;
+    const input=document.createElement("input");input.type="number";input.min=".1";input.step=".05";input.id="bcHb_"+key;
+    wrap.appendChild(input);el("bcHbFields").appendChild(wrap);
+  }
+  let activeId=null;
+  function values(c){
+    const explicit=handballCustomDimensions(c);if(explicit)return explicit;
+    const a=sharedGoalAreaGeometry(c),offset=a.solidR*(a.depthFactor-1);
+    return {goalArea:a.solidR*a.depthFactor,freeThrow:a.dashR*a.depthFactor,penalty:a.mark7+offset,goalkeeper:a.mark4+offset,goalWidth:a.goalWidth,goalHeight:2};
+  }
+  function fill(v){for(const [key] of keys)el("bcHb_"+key).value=Number(Number(v[key]).toFixed(3))}
+  function sync(){
+    const c=selected(),visible=c?.type==="handball_custom";
+    panel.hidden=!visible;panel.style.display=visible?"block":"none";
+    if(!visible){activeId=null;return}
+    if(activeId!==c.id){activeId=c.id;fill(values(c));el("bcHbStatus").textContent=""}
+    for(const input of panel.querySelectorAll("input,button"))input.disabled=!!c.locked;
+  }
+  function apply(v){
+    const c=selected();if(c?.type!=="handball_custom"||c.locked)return;
+    const normalized=handballCustomDimensions({...c,handballDimensions:v});
+    if(!normalized||keys.some(([k])=>!Number.isFinite(v[k])||Math.abs(normalized[k]-v[k])>.00001)){
+      el("bcHbStatus").textContent="Semak ukuran: goal area < penalty < free throw; goalkeeper < goal area; goal width dan D mesti muat dalam court. Free throw mesti sebelum tengah court.";return;
+    }
+    c.handballDimensions=normalized;fill(normalized);render();commitHistory();
+    el("bcHbStatus").textContent="Ukuran disimpan untuk court ini. Simpan projek untuk kekalkan perubahan.";
+  }
+  el("bcHbApply").onclick=()=>apply(Object.fromEntries(keys.map(([k])=>[k,el("bcHb_"+k).valueAsNumber])));
+  el("bcHbPreset").onclick=()=>{
+    const c=selected();if(c?.type!=="handball_custom")return;
+    const preset={goalArea:5,freeThrow:7,penalty:6,goalkeeper:4,goalWidth:3,goalHeight:2};
+    fill(preset);apply(preset);
+  };
+  el("bcHbReset").onclick=()=>{const c=selected();if(c?.type!=="handball_custom"||c.locked)return;delete c.handballDimensions;fill(values(c));render();commitHistory();el("bcHbStatus").textContent="Geometri automatic dipulihkan."};
+  const old=updateSelectedSpecialControls;
+  updateSelectedSpecialControls=function(){const result=old.apply(this,arguments);sync();return result};
+  sync();
+})();
+</script>
