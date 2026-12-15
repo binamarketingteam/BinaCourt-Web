@@ -91,7 +91,25 @@ function navButton(view,label,path){const b=document.createElement("button");b.d
    main.appendChild(view);
    const prefKey="binaCourtDimensionTypePrefsV1";
    const getPrefs=()=>localObj(prefKey);
+   // Futsal size labels are independent of Overall/Detailed reference mode.
+   const futsalSizeKey="binaCourtFutsalReferenceSizeV1";
+   const getFutsalSize=()=>{try{return localStorage.getItem(futsalSizeKey)==="range"?"range":"project"}catch(_){return "project"}};
+   const futsalSizeOptions='<option value="project">Actual Project Size</option><option value="range">Standard Min / Max Range</option>';
+   const sizePanel=document.createElement("div");
+   sizePanel.style.cssText="border-top:1px solid #d9e2ec;margin-top:14px;padding-top:12px";
+   sizePanel.innerHTML='<label style="display:block;font-size:11px;font-weight:600">Futsal / Futsal Custom – Dimension Size<select id="bcFutsalDimSize" style="display:block;max-width:340px;margin-top:5px">'+futsalSizeOptions+'</select></label><p style="font-size:11px;color:#667085;margin:6px 0">Actual: ikut saiz court projek. Standard: 25–42 m × 16–25 m (rujukan standard sedia ada). Terpakai pada kedua-dua jenis Futsal dan kedua-dua mod Overall / Detailed.</p>';
+   $("bcDimTypes").after(sizePanel);
+   const exportMode=$("courtReferenceMode");
+   if(exportMode&&!$("bcFutsalPdfSize")){
+     const wrap=document.createElement("div");wrap.innerHTML='<label for="bcFutsalPdfSize" style="margin-top:8px">Futsal dimension size</label><select id="bcFutsalPdfSize">'+futsalSizeOptions+'</select><div class="hint">Actual project size or standard min / max reference range.</div>';
+     exportMode.after(wrap);
+   }
+   function syncFutsalSize(){for(const id of ["bcFutsalDimSize","bcFutsalPdfSize"]){const el=$(id);if(el)el.value=getFutsalSize()}}
+   for(const id of ["bcFutsalDimSize","bcFutsalPdfSize"]){const el=$(id);if(el)el.addEventListener("change",()=>{try{localStorage.setItem(futsalSizeKey,el.value==="range"?"range":"project");syncFutsalSize();$("bcDimStatus").textContent="Futsal dimension size disimpan pada browser ini."}catch(e){alert("Tetapan tidak dapat disimpan: "+e.message);syncFutsalSize()}})}
+   syncFutsalSize();
+
    function sync(){
+     syncFutsalSize();
      const enabled=$("includeCourtReference"),limit=$("courtReferenceLimit"),mode=$("courtReferenceMode");
      $("bcDimEnabled").checked=enabled?enabled.checked:true;
      $("bcDimLimit").value=limit?limit.value:"4";
@@ -104,7 +122,7 @@ function navButton(view,label,path){const b=document.createElement("button");b.d
    const apply=(source,target)=>{const a=$(source),t=$(target);if(!a||!t)return;if(a.type==="checkbox")t.checked=a.checked;else t.value=a.value;t.dispatchEvent(new Event("change",{bubbles:true}));$("bcDimStatus").textContent="Tetapan projek dikemas kini. Simpan projek.";sync()};
    [["bcDimEnabled","includeCourtReference"],["bcDimLimit","courtReferenceLimit"],["bcDimMode","courtReferenceMode"]].forEach(([a,t])=>{$(a).onchange=()=>apply(a,t);$(t)?.addEventListener("change",()=>{if(!view.hidden)sync()})});
    $("bcDimReset").onclick=()=>{$("bcDimEnabled").checked=true;apply("bcDimEnabled","includeCourtReference");$("bcDimLimit").value="4";apply("bcDimLimit","courtReferenceLimit");$("bcDimMode").value="detailed";apply("bcDimMode","courtReferenceMode")};
-   $("bcDimTypesReset").onclick=()=>{saveObj(prefKey,{});sync();$("bcDimStatus").textContent="Semua override dikembalikan kepada tetapan projek."};
+   $("bcDimTypesReset").onclick=()=>{saveObj(prefKey,{});localStorage.removeItem(futsalSizeKey);sync();$("bcDimStatus").textContent="Semua override dikembalikan kepada tetapan projek."};
    new MutationObserver(()=>{if(!view.hidden){$("bcDimStatus").textContent="";sync()}}).observe(view,{attributes:true,attributeFilter:["hidden"]});
    sync();
  }
