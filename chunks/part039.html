@@ -350,7 +350,18 @@ async function buildBinaPdfContents(flatPages,refCount){
   const panel=document.createElement("div");panel.id="bcHandballDimensions";panel.hidden=true;
   panel.style.cssText="border:1px solid #d0d5dd;border-radius:9px;padding:9px;margin:9px 0;background:#f8fafc";
   panel.innerHTML='<strong style="font-size:12px">Handball Custom – Internal Dimensions (m)</strong><div class="hint">Ukuran sebenar garisan di kedua-dua hujung court. Tinggi gol ialah maklumat spesifikasi, bukan ukuran pelan 2D.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px" id="bcHbFields"></div><div class="row" style="margin-top:8px"><button type="button" class="secondary" id="bcHbApply">Apply dimensions</button><button type="button" class="secondary" id="bcHbPreset">Preset 26 × 17 m</button></div><div class="row" style="margin-top:6px"><button type="button" class="secondary" id="bcHbReset">Reset automatic</button></div><div class="hint" id="bcHbStatus" role="status"></div>';
-  host.after(panel);
+  const sizeEditor=el("selCourtSizeEditor");
+  const home=sizeEditor||host;
+  home.after(panel);
+  const toolbar=el("mobileEditToolbar");
+  const quick=document.createElement("button");quick.type="button";quick.id="bcHbQuickDimensions";quick.title="Adjust Handball Custom internal dimensions";quick.innerHTML='<span class="mobile-tool-icon">↔</span><span>Dimensions</span>';quick.style.display="none";
+  if(toolbar)toolbar.insertBefore(quick,el("mobileMatchButton")||null);
+  const dialog=document.createElement("dialog");dialog.id="bcHbDimensionDialog";dialog.style.cssText="width:min(460px,92vw);max-height:85vh;overflow:auto;padding:16px;border:1px solid #d0d5dd;border-radius:14px;background:#fff;color:#172033;box-shadow:0 12px 40px #0003";
+  dialog.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong>Handball Custom Dimensions</strong><button type="button" id="bcHbClose" class="secondary" style="width:auto">Close ×</button></div>';
+  document.body.appendChild(dialog);
+  el("bcHbClose").onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>home.after(panel));
+  quick.onclick=()=>{const c=selected();if(c?.type!=="handball_custom"||c.locked||selectedCourts().length!==1)return;dialog.appendChild(panel);panel.hidden=false;panel.style.display="block";fill(values(c));el("bcHbStatus").textContent="";dialog.showModal()};
   const keys=[["goalArea","Goal area / D"],["freeThrow","Free-throw line"],["penalty","Penalty line"],["goalkeeper","Goalkeeper line"],["goalWidth","Goal width"],["goalHeight","Goal height"]];
   for(const [key,label] of keys){
     const wrap=document.createElement("label");wrap.textContent=label;
@@ -365,7 +376,9 @@ async function buildBinaPdfContents(flatPages,refCount){
   }
   function fill(v){for(const [key] of keys)el("bcHb_"+key).value=Number(Number(v[key]).toFixed(3))}
   function sync(){
-    const c=selected(),visible=c?.type==="handball_custom";
+    const c=selected(),visible=c?.type==="handball_custom"&&!c.hidden&&selectedCourts().length===1;
+    quick.style.display=visible?"":"none";quick.disabled=!visible||!!c?.locked;
+    if(dialog.open&&(!visible||c.id!==activeId))dialog.close();
     panel.hidden=!visible;panel.style.display=visible?"block":"none";
     if(!visible){activeId=null;return}
     if(activeId!==c.id){activeId=c.id;fill(values(c));el("bcHbStatus").textContent=""}
@@ -389,6 +402,8 @@ async function buildBinaPdfContents(flatPages,refCount){
   el("bcHbReset").onclick=()=>{const c=selected();if(c?.type!=="handball_custom"||c.locked)return;delete c.handballDimensions;fill(values(c));render();commitHistory();el("bcHbStatus").textContent="Geometri automatic dipulihkan."};
   const old=updateSelectedSpecialControls;
   updateSelectedSpecialControls=function(){const result=old.apply(this,arguments);sync();return result};
+  const oldQuick=updateMobileEditorUI;
+  updateMobileEditorUI=function(){const result=oldQuick.apply(this,arguments);sync();return result};
   sync();
 })();
 </script>
