@@ -193,7 +193,7 @@ function collectCourtReferenceLayouts(groups){
       const visibility=Object.entries(c.lineVisibility||{}).filter(([,v])=>v===false).map(([k])=>k).sort();
       const type=c.type==="takraw"?"sepak_takraw":c.type;
       const key=JSON.stringify([type,+c.w.toFixed(6),+c.h.toFixed(6),visibility,c.showNet!==false,!!c.showHalfCenterCircle,
-        type==="futsal"?[futsalDDepthForCourt(c),futsalDVerticalRadiusForCourt(c),futsalCenterCircleRadiusForCourt(c)]:null]);
+        type==="futsal"?[futsalDDepthForCourt(c),futsalDVerticalRadiusForCourt(c),futsalCenterCircleRadiusForCourt(c)]:null,type==="handball_custom"?handballCustomDimensions(c):null]);
       if(courtDimensionPreference(c)!=="off"&&!unique.has(key)) unique.set(key,c);
     }
   }
@@ -366,6 +366,9 @@ function drawReferenceInternalDimensions(ctx,c,box){
     if(visible("freeThrowLeft"))h(a.x0,a.x0+fd,H*.68,fd);
     if(visible("mark4Right"))h(a.x1-a.mark4-adj,a.x1,cy,a.mark4+adj);
     if(visible("mark7Right"))h(a.x1-a.mark7-adj,a.x1,H*.70,a.mark7+adj);
+    if(t==="handball_custom"&&handballCustomDimensions(c)){
+      v(a.gpTop,a.gpBottom,a.x0+Math.min(d*.35,1.5),a.goalWidth);
+    }
     if(t==="handball"&&visible("substitutionLeft"))h(cx-4.5,cx,H*.88,4.5);
   }else if(t==="basketball"||t==="basketball_v2"||t==="basketball_custom"||t==="half_basketball"){
     const half=t==="half_basketball",bg=half?{keyDepth:5.8,keyHalfHeight:2.45,hoopOffset:1.575,freeThrowR:1.8,restrictedR:1.25,centerR:1.8}:basketballGeometry(c,(t==="basketball"||t==="basketball_v2")?0:m);
@@ -714,7 +717,8 @@ async function buildCourtReferencePages(groups){
       if(detailed){
         const count=drawReferenceInternalDimensions(ctx,c,{left,right,top,bottom});
         ctx.textAlign="center";ctx.fillStyle="#475467";ctx.font="27px Arial";
-        const note=c.type==="badmintonmix"?"Reference line: 4 cm; Takraw centre line 2 cm":data.ref?"Reference line: "+data.ref[1]:count?"Project marking dimensions":"";
+        const hb=c.type==="handball_custom"?handballCustomDimensions(c):null;
+        const note=hb?"Custom goal: "+hb.goalWidth+" m (W) × "+hb.goalHeight+" m (H) | Goal area "+hb.goalArea+" m | Free throw "+hb.freeThrow+" m | Penalty "+hb.penalty+" m | Goalkeeper "+hb.goalkeeper+" m":c.type==="badmintonmix"?"Reference line: 4 cm; Takraw centre line 2 cm":data.ref?"Reference line: "+data.ref[1]:count?"Project marking dimensions":"";
         if(note)ctx.fillText(note,x+cellW/2,dy+dh+45,cellW-40);
       }
     }
