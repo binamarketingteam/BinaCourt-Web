@@ -31,6 +31,8 @@ function captureCurrentOptionData(){
     artworkLayerOrder:cloneData(state.artworkLayerOrder || []),
     walkwayConstraints:cloneData(state.walkwayConstraints || {}),
     walkwayDisplayUnits:cloneData(state.walkwayDisplayUnits || {}),
+    // Walkway measurements belong to this Group/Option, not the whole project.
+    showWalkwaySizes:!!state.showWalkwaySizes,
     walkwayRoundCorners:!!state.walkwayRoundCorners,
     walkwayCornerRadius:Number(state.walkwayCornerRadius)||0.3
   };
@@ -117,6 +119,8 @@ function normalizeOptionData(option){
       : [],
     walkwayConstraints:normalizeWalkwayConstraints(data.walkwayConstraints),
     walkwayDisplayUnits:normalizeWalkwayDisplayUnits(data.walkwayDisplayUnits),
+    // Legacy projects used one global setting; migrate that value once.
+    showWalkwaySizes:typeof data.showWalkwaySizes==="boolean" ? data.showWalkwaySizes : !!state.showWalkwaySizes,
     walkwayRoundCorners:!!data.walkwayRoundCorners,
     walkwayCornerRadius:Math.max(0.05,Math.min(5,Number(data.walkwayCornerRadius)||0.3)),
     nextId:Math.max(
@@ -211,6 +215,7 @@ function applyOptionData(optionData){
   state.artworkLayerOrder=cloneData(data.artworkLayerOrder || []);
   state.walkwayConstraints=normalizeWalkwayConstraints(data.walkwayConstraints);
   state.walkwayDisplayUnits=normalizeWalkwayDisplayUnits(data.walkwayDisplayUnits);
+  state.showWalkwaySizes=!!data.showWalkwaySizes;
   state.walkwayRoundCorners=!!data.walkwayRoundCorners;
   state.walkwayCornerRadius=Math.max(0.05,Math.min(5,Number(data.walkwayCornerRadius)||0.3));
   state.nextId=data.nextId;
