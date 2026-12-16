@@ -1,0 +1,208 @@
+
+<style>
+#bcCourtColourTone{
+  display:grid;grid-template-columns:minmax(100px,auto) minmax(80px,1fr) auto;
+  align-items:center;gap:8px 12px;margin:8px 3px 4px;padding:9px 10px;
+  background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;color:#172033
+}
+#bcCourtColourTone[hidden]{display:none!important}
+#bcCourtColourTone .bc-tone-title{display:flex;gap:7px;align-items:center;min-width:0}
+#bcToneSample{display:block;width:25px;height:25px;flex:0 0 25px;border-radius:7px;border:1px solid #0003}
+#bcToneName{display:block;font-size:12px;font-weight:700;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bcCourtColourTone .bc-tone-caption{display:block;font-size:10px;color:#64748b}
+#bcCourtColourTone .bc-tone-range{display:grid;grid-template-columns:auto minmax(45px,1fr) auto;gap:7px;align-items:center}
+#bcCourtColourTone .bc-tone-range span{font-size:11px;color:#475569}
+#bcToneRange{width:100%;min-width:0;margin:0;accent-color:#172033;cursor:pointer;touch-action:none}
+#bcCourtColourTone .bc-tone-actions{display:flex;align-items:center;gap:6px}
+#bcToneValue{min-width:39px;text-align:center;font-weight:750;font-size:12px;font-variant-numeric:tabular-nums}
+#bcToneReset{padding:5px 8px;min-height:30px;border:1px solid #d5dde7;background:white;color:#172033;border-radius:7px;font-size:11px;cursor:pointer}
+#bcToneReset:disabled,#bcToneRange:disabled{opacity:.48;cursor:default}
+@media(max-width:700px){
+  #bcCourtColourTone{grid-template-columns:1fr auto;gap:6px 10px;padding:7px 9px;margin:5px 2px 3px}
+  #bcCourtColourTone .bc-tone-range{grid-column:1/-1;grid-row:2}
+  #bcCourtColourTone .bc-tone-actions{grid-column:2;grid-row:1}
+  #bcCourtColourTone .bc-tone-caption{font-size:10px}
+  #bcToneName{max-width:150px}
+  .mobile-colour-sheet.open{max-height:65svh;overflow-y:auto}
+}
+</style>
+<script>
+(function setupCourtColourTone(){
+  "use strict";
+  const paletteEl=$("mobileColourPalette"),tabs=$("mobileColourTabs");
+  if(!paletteEl||!tabs||$("bcCourtColourTone"))return;
+  const fields={
+    fill:"fill",line:"line",kitchen:"kitchenFill",pickleballCrossA:"pickleballCrossA",
+    pickleballCrossB:"pickleballCrossB",takrawCircle:"takrawCircleFill",takrawServe:"takrawServeFill",
+    netballGoal:"netballGoalFill",netballCenter:"netballCenterFill",netballMiddle:"netballMiddleFill",
+    volleyball:"volleyballAccentFill",futsalCenter:"futsalCenterFill",futsalD:"futsalDFill",
+    handballD:"handballDFill",zone:"zoneFill",freeThrow:"freeThrowFill",key:"keyFill",center:"centerFill"
+  };
+  const panel=document.createElement("div");
+  panel.id="bcCourtColourTone";
+  panel.hidden=true;
+  panel.innerHTML='<div class="bc-tone-title"><span id="bcToneSample"></span><div><span id="bcToneName">Warna</span><span class="bc-tone-caption">Kecerahan warna</span></div></div><div class="bc-tone-range"><span>Gelap</span><input id="bcToneRange" type="range" min="-50" max="50" step="1" value="0" aria-label="Kecerahan warna, gelap ke cerah"><span>Cerah</span></div><div class="bc-tone-actions"><output id="bcToneValue" for="bcToneRange">0%</output><button id="bcToneReset" type="button" title="Kembali kepada warna asal">Reset</button></div>';
+  paletteEl.before(panel);
+  const range=$("bcToneRange"),value=$("bcToneValue"),reset=$("bcToneReset"),sample=$("bcToneSample"),name=$("bcToneName");
+
+  function levelNumber(v){return Math.round(Math.max(-50,Math.min(50,Number(v)||0)))}
+  function tonedHex(base,level){
+    const hex=normalizeHexColor(base);
+    if(!hex)return "";
+    const n=levelNumber(level)/100,endpoint=n<0?0:255,weight=Math.abs(n);
+    return "#"+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-weight)+endpoint*weight).toString(16).padStart(2,"0")).join("");
+  }
+  function signed(n){return (n>0?"+":"")+String(n)+"%"}
+  function currentHex(court,target){
+    return normalizeHexColor(currentMobileColour(court,target));
+  }
+  function storedTone(court,target){
+    const tone=court?.colourTone?.[target],actual=currentHex(court,target);
+    const base=normalizeHexColor(tone?.base),level=levelNumber(tone?.level);
+    return base&&level&&actual&&tonedHex(base,level)===actual?{base,level}:null;
+  }
+  function writeTone(court,target,tone){
+    // Copy on write also isolates duplicated courts that share nested objects.
+    const next={...(court.colourTone||{})};
+    if(tone&&tone.level)next[target]=tone;
+    else delete next[target];
+    if(Object.keys(next).length)court.colourTone=next;
+    else delete court.colourTone;
+  }
+  function baseName(court,target,base){
+    const brand=brandForCourt(court);
+    const list=target==="line"?getLinePaletteForBrand(brand):getDefaultPaletteForBrand(brand);
+    return colorInfo(base,list)?.name||base.toUpperCase();
+  }
+  function syncTonePanel(){
+    const court=selected(),target=mobileColourTarget;
+    const valid=!!court&&!court.hidden&&!court.locked&&!!fields[target]&&selectedCourts().length===1;
+    panel.hidden=!valid;
+    if(!valid)return;
+    const palette=mobileColourPaletteForTarget(target);
+    const actual=currentHex(court,target),tone=storedTone(court,target);
+    const base=tone?.base||actual,level=tone?.level||0;
+    range.disabled=!actual;
+    reset.disabled=!actual||level===0;
+    range.value=String(level);
+    value.textContent=signed(level);
+    sample.style.background=actual||"transparent";
+    name.textContent=base?mobileShortColourName(baseName(court,target,base)):"None";
+    name.title=base?baseName(court,target,base):"None / Transparent";
+    // Keep the original catalogue swatch selected, with only its preview tinted.
+    Array.from(paletteEl.children).forEach((button,i)=>{
+      const item=palette[i];if(!item)return;
+      const hit=item.none?target==="fill"&&court.lineOnly:!!base&&normalizeHexColor(item.color)===base;
+      button.classList.toggle("selected",hit);
+      button.setAttribute("aria-pressed",String(hit));
+      if(hit&&!item.none&&actual)button.querySelector(".mobile-colour-swatch").style.background=actual;
+    });
+  }
+  function adjust(level){
+    const court=selected(),target=mobileColourTarget;
+    if(!court||court.hidden||court.locked||selectedCourts().length!==1||!fields[target])return false;
+    const actual=currentHex(court,target);
+    if(!actual)return false;
+    const base=storedTone(court,target)?.base||actual,n=levelNumber(level);
+    const effective=tonedHex(base,n);
+    const before=storedTone(court,target)?.level||0;
+    if(n===before&&effective===actual)return false;
+    writeTone(court,target,{base,level:n});
+    court[fields[target]]=effective;
+    if(target==="netballGoal")court.netballAccentFill=effective;
+    mobilePaletteScrollLeft=paletteEl.scrollLeft||0;
+    // Existing court render/export code consumes these effective HEX values.
+    // Do not register preview tones as new catalogue colours.
+    render();
+    syncTonePanel();
+    return true;
+  }
+  let pendingHistory=false;
+  function finishAdjustment(){if(pendingHistory){pendingHistory=false;commitHistory()}}
+  range.addEventListener("input",()=>{if(adjust(range.value))pendingHistory=true});
+  range.addEventListener("change",finishAdjustment);
+  range.addEventListener("blur",finishAdjustment);
+  range.addEventListener("pointerup",finishAdjustment);
+  range.addEventListener("pointercancel",finishAdjustment);
+  reset.addEventListener("click",()=>{finishAdjustment();if(adjust(0))commitHistory()});
+  const oldApply=applyMobileColour;
+  applyMobileColour=function(target,color,isNone=false){
+    finishAdjustment();
+    const court=selected();
+    if(court&&!court.hidden&&!court.locked)writeTone(court,target,null);
+    return oldApply.apply(this,arguments);
+  };
+  const oldNormalize=normalizeCourt;
+  normalizeCourt=function(court){
+    const c=oldNormalize.apply(this,arguments);
+    if(c.colourTone){
+      const next={};
+      Object.keys(fields).forEach(target=>{
+        // Retain only metadata matching the actual stored colour.
+        // Direct edits using the main palette therefore reset tone naturally.
+        const tone=storedTone(c,target);if(tone)next[target]=tone;
+      });
+      if(Object.keys(next).length)c.colourTone=next;
+      else delete c.colourTone;
+    }
+    return c;
+  };
+  const oldPalette=renderMobileColourPalette;
+  renderMobileColourPalette=function(){const result=oldPalette.apply(this,arguments);syncTonePanel();return result};
+  const oldEditor=updateMobileEditorUI;
+  updateMobileEditorUI=function(){const result=oldEditor.apply(this,arguments);syncTonePanel();return result};
+  const oldClose=closeMobileColourSheet;
+  closeMobileColourSheet=function(){finishAdjustment();return oldClose.apply(this,arguments)};
+  // Label adjusted swatches as visual tones of their original product rather
+  // than misrepresenting them as new official catalogue colours.
+  function toneLabels(){
+    const labels=new Map();
+    activeCourts().forEach(court=>{
+      const brand=brandForCourt(court);
+      mobileColourTargets(court).forEach(({key:target})=>{
+        if(court.lineOnly&&target!=="line")return;
+        if(target==="center"&&isHalfBasketballCourtType(court.type)&&!court.showHalfCenterCircle)return;
+        const tone=storedTone(court,target);
+        if(!tone)return;
+        const key=brand+"|"+(target==="line"?"line":"surface")+"|"+currentHex(court,target);
+        const label=baseName(court,target,tone.base)+" ("+signed(tone.level)+" preview)";
+        if(!labels.has(key))labels.set(key,new Set());
+        labels.get(key).add(label);
+      });
+    });
+    return labels;
+  }
+  const oldUsed=collectUsedColors;
+  collectUsedColors=function(){
+    const items=oldUsed.apply(this,arguments),labels=toneLabels();
+    // Certain legacy legends omit independent cross/centre zones; include
+    // newly adjusted tones so the proposal identifies them.
+    for(const [key,names] of labels){
+      const [brand,kind,color]=key.split("|");
+      if(!items.some(item=>normalizeBrand(item.brand,state.brand)===brand&&item.kind===kind&&normalizeHexColor(item.color)===color)){
+        items.push({brand,kind,color,name:[...names].join(" / "),usage:"Court colour preview"});
+      }
+    }
+    return items.map(item=>{
+      const names=labels.get(normalizeBrand(item.brand,state.brand)+"|"+item.kind+"|"+normalizeHexColor(item.color));
+      return names?{...item,name:[...names].join(" / ")}:item;
+    });
+  };
+  const oldPairs=visibleSurfacePairs;
+  visibleSurfacePairs=function(){
+    const pairs=oldPairs.apply(this,arguments),labels=toneLabels();
+    for(const [key,names] of labels){
+      const [brand,kind,hex]=key.split("|");
+      if(kind!=="surface")continue;
+      const pairKey=surfaceLegendKey(brand,hex);
+      if(!pairs.has(pairKey))pairs.set(pairKey,{key:pairKey,brand,hex,name:[...names].join(" / ")});
+    }
+    pairs.forEach(item=>{
+      const names=labels.get(normalizeBrand(item.brand,state.brand)+"|surface|"+normalizeHexColor(item.hex));
+      if(names)item.name=[...names].join(" / ");
+    });
+    return pairs;
+  };
+  syncTonePanel();
+})();
+</script>
