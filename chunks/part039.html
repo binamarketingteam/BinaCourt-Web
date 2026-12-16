@@ -8,7 +8,7 @@ function binaPdfContentsPlan(flatPages,refCount,include=true,maxRows=22){
   flatPages.forEach((p,i)=>{
     const key=p.groupIndex;
     if(!groups.has(key))groups.set(key,{name:p.groupName,entries:[]});
-    groups.get(key).entries.push({label:p.isBlank?"Blank Page "+p.displayNumber:"Option "+p.displayNumber,index:i});
+    groups.get(key).entries.push({label:p.isBlank?(p.optionData?.blankPageName||"Blank Page "+p.displayNumber):"Option "+p.displayNumber,index:i});
   });
   let sheets=[[]];
   const sheet=()=>sheets[sheets.length-1];
