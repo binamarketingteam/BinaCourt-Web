@@ -233,6 +233,208 @@ function applyOptionData(optionData){
   selectedLineId=null;
 }
 
+
+let draggingBlankProjectPageIndex=-1;
+
+// Native <select> options cannot be dragged reliably. The reorder panel shows
+// the real physical page order, allowing a Blank Page to move among options.
+function moveBlankProjectPage(fromIndex,insertionSlot){
+  ensureOptionGroups();
+  ensureOptionPages();
+  const count=state.optionPages.length;
+  if(!Number.isInteger(fromIndex) || fromIndex<0 || fromIndex>=count) return;
+  if(state.optionPages[fromIndex]?.pageKind!=="blank") return;
+  const slot=Math.max(0,Math.min(count,Number(insertionSlot)));
+  const newIndex=slot>fromIndex ? slot-1 : slot;
+  if(newIndex===fromIndex) return;
+
+  // Store current drawing before changing any page indices.
+  saveCurrentGroupToStore();
+  const oldPages=state.optionPages.slice();
+  const selectedPage=state.optionPages[state.projectOption-1];
+  const [movedPage]=state.optionPages.splice(fromIndex,1);
+  state.optionPages.splice(newIndex,0,movedPage);
+
+  // Custom site names may be indexed by group and physical page number.
+  // Reassign those keys so the names stay with the correct artwork.
+  const overrides=state.siteAreaNameOverrides;
+  if(overrides && typeof overrides==="object"){
+    const groupNo=Number(state.projectGroup);
+    const savedEntries=Object.entries(overrides);
+    savedEntries.forEach(([key])=>{
+      const parts=key.match(/^(\d+):(\d+):(\d+)$/);
+      if(parts && Number(parts[1])===groupNo) delete overrides[key];
+    });
+    savedEntries.forEach(([key,value])=>{
+      const parts=key.match(/^(\d+):(\d+):(\d+)$/);
+      if(!parts || Number(parts[1])!==groupNo) return;
+      const previousPage=oldPages[Number(parts[2])-1];
+      const updatedIndex=state.optionPages.indexOf(previousPage);
+      if(updatedIndex>=0) overrides[groupNo+":"+(updatedIndex+1)+":"+parts[3]]=value;
+    });
+  }
+
+  const selectedIndex=state.optionPages.indexOf(selectedPage);
+  state.projectOption=Math.max(1,selectedIndex+1);
+  currentOptionGroup().currentOption=state.projectOption;
+  applyOptionData(cloneData(state.optionPages[state.projectOption-1]));
+  saveCurrentGroupToStore();
+  syncProjectInputs();
+  render({preserveStagePosition:false});
+  commitHistory();
+}
+
+function renderBlankPageReorderList(){
+  const panel=$("reorderProjectPagesPanel");
+  if(!panel || panel.hidden) return;
+  const list=panel.querySelector(".bc-page-order-list");
+  if(!list) return;
+  list.replaceChildren();
+  let optionNo=0,blankNo=0;
+  state.optionPages.forEach((page,index)=>{
+    const blank=page.pageKind==="blank";
+    const number=blank ? ++blankNo : ++optionNo;
+    const name=blank ? "Blank Page "+number
+      : (window.BinaCourtStandardOptions?.labelForOptionData?.(page,number) || "Option "+number);
+    const row=document.createElement("div");
+    row.className="bc-page-order-row"+(blank?" is-blank":"");
+    row.dataset.pageIndex=String(index);
+    row.draggable=blank;
+    if(index===state.projectOption-1) row.classList.add("is-current");
+
+    const handle=document.createElement("span");
+    handle.className="bc-page-order-handle";
+    handle.textContent=blank?"⠿":"•";
+    handle.title=blank?"Tarik untuk tukar kedudukan Blank Page":"Colour Option";
+    row.appendChild(handle);
+
+    const label=document.createElement("span");
+    label.className="bc-page-order-name";
+    label.textContent=name;
+    row.appendChild(label);
+
+    if(blank){
+      const moveButtons=document.createElement("span");
+      moveButtons.className="bc-page-order-moves";
+      [[-1,"↑","Naik satu page"],[1,"↓","Turun satu page"]].forEach(([step,glyph,title])=>{
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="bc-page-order-step";
+        button.dataset.move=String(step);
+        button.title=title;
+        button.setAttribute("aria-label",title+" untuk "+name);
+        button.textContent=glyph;
+        button.disabled=step<0 ? index===0 : index===state.optionPages.length-1;
+        moveButtons.appendChild(button);
+      });
+      row.appendChild(moveButtons);
+    }
+    list.appendChild(row);
+  });
+  const groupName=state.optionGroups[state.projectGroup-1]?.name || defaultGroupName(state.projectGroup-1);
+  panel.querySelector(".bc-page-order-group").textContent="Susunan halaman — "+groupName;
+}
+
+function ensureBlankPageReorderControls(){
+  const actions=$("addBlankProjectPage")?.parentElement;
+  if(!actions) return;
+  if(!$("bcBlankPageReorderStyle")){
+    const style=document.createElement("style");
+    style.id="bcBlankPageReorderStyle";
+    style.textContent=
+      '#projectBar .option-extra-actions{position:relative}' +
+      '#projectBar .bc-reorder-pages-button{width:auto!important;min-width:0!important;height:34px!important;padding:0 10px!important;font-size:11px!important;white-space:nowrap;cursor:pointer}' +
+      '#projectBar .bc-page-order-panel{position:absolute;right:0;top:42px;z-index:350;width:min(390px,calc(100vw - 24px));max-height:min(480px,65vh);overflow:auto;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.22)}' +
+      '#projectBar .bc-page-order-panel[hidden]{display:none!important}' +
+      '#projectBar .bc-page-order-group{font-size:12px;font-weight:800;color:#1f2937;margin-bottom:5px}' +
+      '#projectBar .bc-page-order-help{font-size:11px;line-height:1.5;color:#667085;margin-bottom:10px}' +
+      '#projectBar .bc-page-order-list{display:flex;flex-direction:column;gap:5px}' +
+      '#projectBar .bc-page-order-row{display:flex;align-items:center;gap:9px;min-height:40px;padding:7px 9px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;font-size:12px}' +
+      '#projectBar .bc-page-order-row.is-blank{cursor:grab;background:#fffdf5;border-color:#facc15}' +
+      '#projectBar .bc-page-order-row.is-blank:active{cursor:grabbing}' +
+      '#projectBar .bc-page-order-row.is-current{box-shadow:inset 3px 0 #2563eb}' +
+      '#projectBar .bc-page-order-row.drop-before{border-top:3px solid #2563eb}' +
+      '#projectBar .bc-page-order-row.drop-after{border-bottom:3px solid #2563eb}' +
+      '#projectBar .bc-page-order-row.dragging{opacity:.4}' +
+      '#projectBar .bc-page-order-handle{font-size:19px;line-height:1;color:#64748b;flex:0 0 19px;text-align:center}' +
+      '#projectBar .bc-page-order-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;color:#334155}' +
+      '#projectBar .bc-page-order-moves{display:flex;gap:4px}' +
+      '#projectBar .bc-page-order-step{width:29px!important;min-width:29px!important;height:28px!important;padding:0!important;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#334155;font-size:14px!important;cursor:pointer}' +
+      '#projectBar .bc-page-order-step:disabled{opacity:.3;cursor:default}';
+    document.head.appendChild(style);
+  }
+  let trigger=$("reorderProjectPages");
+  let panel=$("reorderProjectPagesPanel");
+  if(!trigger){
+    trigger=document.createElement("button");
+    trigger.type="button";
+    trigger.id="reorderProjectPages";
+    trigger.className="project-mini-action bc-reorder-pages-button";
+    trigger.textContent="↕ Susun Page";
+    trigger.title="Tarik Blank Page ke posisi yang dikehendaki";
+    trigger.setAttribute("aria-expanded","false");
+    actions.appendChild(trigger);
+  }
+  if(!panel){
+    panel=document.createElement("div");
+    panel.id="reorderProjectPagesPanel";
+    panel.className="bc-page-order-panel";
+    panel.hidden=true;
+    panel.innerHTML='<div class="bc-page-order-group"></div><div class="bc-page-order-help">Tarik ⠿ Blank Page ke atas atau bawah mana-mana Option. Boleh guna ↑ ↓ juga (telefon / tablet). Susunan ini digunakan semasa export PDF.</div><div class="bc-page-order-list"></div>';
+    actions.appendChild(panel);
+    trigger.addEventListener("click",()=>{
+      panel.hidden=!panel.hidden;
+      trigger.setAttribute("aria-expanded",String(!panel.hidden));
+      if(!panel.hidden) renderBlankPageReorderList();
+    });
+    panel.addEventListener("dragstart",event=>{
+      const row=event.target.closest(".bc-page-order-row.is-blank");
+      if(!row) return;
+      draggingBlankProjectPageIndex=Number(row.dataset.pageIndex);
+      if(event.dataTransfer){
+        event.dataTransfer.effectAllowed="move";
+        event.dataTransfer.setData("text/plain",String(draggingBlankProjectPageIndex));
+      }
+      row.classList.add("dragging");
+    });
+    panel.addEventListener("dragover",event=>{
+      if(draggingBlankProjectPageIndex<0) return;
+      const row=event.target.closest(".bc-page-order-row");
+      if(!row) return;
+      event.preventDefault();
+      if(event.dataTransfer) event.dataTransfer.dropEffect="move";
+      panel.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after"));
+      const rect=row.getBoundingClientRect();
+      row.classList.add(event.clientY<rect.top+rect.height/2 ? "drop-before" : "drop-after");
+    });
+    panel.addEventListener("drop",event=>{
+      const row=event.target.closest(".bc-page-order-row");
+      if(!row || draggingBlankProjectPageIndex<0) return;
+      event.preventDefault();
+      const rect=row.getBoundingClientRect();
+      const after=event.clientY>=rect.top+rect.height/2;
+      const slot=Number(row.dataset.pageIndex)+(after?1:0);
+      const from=draggingBlankProjectPageIndex;
+      draggingBlankProjectPageIndex=-1;
+      panel.querySelectorAll(".dragging,.drop-before,.drop-after").forEach(el=>el.classList.remove("dragging","drop-before","drop-after"));
+      moveBlankProjectPage(from,slot);
+    });
+    panel.addEventListener("dragend",()=>{
+      draggingBlankProjectPageIndex=-1;
+      panel.querySelectorAll(".dragging,.drop-before,.drop-after").forEach(el=>el.classList.remove("dragging","drop-before","drop-after"));
+    });
+    panel.addEventListener("click",event=>{
+      const button=event.target.closest("button[data-move]");
+      if(!button) return;
+      const row=button.closest(".bc-page-order-row");
+      const from=Number(row?.dataset.pageIndex);
+      const direction=Number(button.dataset.move);
+      if(!Number.isInteger(from) || ![-1,1].includes(direction)) return;
+      moveBlankProjectPage(from,direction<0 ? from-1 : from+2);
+    });
+  }
+  if(!panel.hidden) renderBlankPageReorderList();
+}
 function updateOptionControls(){
   const select=$("projectOption");
   if(!select) return;
@@ -243,23 +445,20 @@ function updateOptionControls(){
   const currentValue=String(state.projectOption);
   select.innerHTML="";
 
-  const options=document.createElement("optgroup"),blanks=document.createElement("optgroup");
-  options.label="Colour Options";blanks.label="Blank Pages";
+  // Keep the native dropdown in true page order; optgroups previously
+  // forced every Blank Page to appear after all Colour Options.
   let optionCount=0, blankCount=0;
   state.optionPages.forEach((page,index)=>{
     const option=document.createElement("option");
     option.value=String(index+1);
     if(page.pageKind==="blank"){
-      option.textContent=`Blank Page ${++blankCount}`;
-      blanks.appendChild(option);
+      option.textContent="▤ Blank Page "+(++blankCount);
     }else{
       const number=++optionCount;
-      option.textContent=window.BinaCourtStandardOptions?.labelForOptionData?.(page,number) || `Option ${number}`;
-      options.appendChild(option);
+      option.textContent=window.BinaCourtStandardOptions?.labelForOptionData?.(page,number) || "Option "+number;
     }
+    select.appendChild(option);
   });
-  if(options.children.length) select.appendChild(options);
-  if(blanks.children.length) select.appendChild(blanks);
   const isBlank=state.optionPages[state.projectOption-1]?.pageKind==="blank";
   const addButton=$("addProjectOption");
   if(addButton) addButton.disabled=isBlank;
@@ -267,6 +466,7 @@ function updateOptionControls(){
   if(generateButton) generateButton.disabled=isBlank;
 
   select.value=currentValue;
+  ensureBlankPageReorderControls();
 
   const deleteButton=$("deleteProjectOption");
   if(deleteButton){
@@ -451,27 +651,44 @@ function updatePdfPageOrderHint(){
 
 function buildPdfPageSequence(optionGroups,order=state.pdfPageOrder){
   const groups=Array.isArray(optionGroups) ? optionGroups : [];
-  const pages=[],extra=[];
   const mode=normalizePdfPageOrder(order);
-  const regular=groups.map((group,groupIndex)=>{
+  const perGroup=groups.map((group,groupIndex)=>{
     let optionCount=0,blankCount=0;
-    const options=[];
+    const all=[],slots=[];
+    let leadingBlanks=[];
     (group.optionPages || []).forEach((optionData,physicalIndex)=>{
       if(!optionData) return;
       const blank=optionData.pageKind==="blank";
-      const info={groupIndex:groupIndex+1,groupName:group.name || defaultGroupName(groupIndex),
-        optionNumber:physicalIndex+1,displayNumber:blank ? ++blankCount : ++optionCount,isBlank:blank,optionData};
-      (blank ? extra : options).push(info);
+      const info={
+        groupIndex:groupIndex+1,
+        groupName:group.name || defaultGroupName(groupIndex),
+        optionNumber:physicalIndex+1,
+        displayNumber:blank ? ++blankCount : ++optionCount,
+        isBlank:blank,
+        optionData
+      };
+      all.push(info);
+      if(blank){
+        if(slots.length) slots[slots.length-1].push(info);
+        else leadingBlanks.push(info);
+      }else{
+        slots.push([...leadingBlanks,info]);
+        leadingBlanks=[];
+      }
     });
-    return options;
+    return {all,slots,orphans:leadingBlanks};
   });
-  if(mode==="group_first"){
-    regular.forEach(options=>pages.push(...options));
-  }else{
-    const maxOptions=regular.reduce((max,options)=>Math.max(max,options.length),0);
-    for(let i=0;i<maxOptions;i++) regular.forEach(options=>{if(options[i]) pages.push(options[i]);});
+  // Each group retains the exact page order visible in "Susun Page".
+  if(mode==="group_first") return perGroup.flatMap(group=>group.all);
+  // With Option-first, interleave numbered options across groups and keep
+  // each Blank Page next to its preceding option (or before the first).
+  const result=[];
+  const maxOptions=perGroup.reduce((max,group)=>Math.max(max,group.slots.length),0);
+  for(let i=0;i<maxOptions;i++){
+    perGroup.forEach(group=>{if(group.slots[i]) result.push(...group.slots[i]);});
   }
-  return pages.concat(extra);
+  perGroup.forEach(group=>result.push(...group.orphans));
+  return result;
 }
 
 function syncProjectInputs(){
