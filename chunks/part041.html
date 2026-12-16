@@ -1,0 +1,210 @@
+
+<style>
+#bcWalkwayColourTone{
+  margin:7px 0 9px;padding:9px 10px;background:#f8fafc;border:1px solid #e2e8f0;
+  border-radius:11px;color:#172033;display:grid;gap:8px
+}
+#bcWalkwayColourTone .bc-wt-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#bcWalkwayColourTone .bc-wt-sample{display:flex;align-items:center;gap:6px;min-width:0}
+#bcWalkwayToneSample{display:block;width:25px;height:25px;flex:0 0 25px;border:1px solid #0003;border-radius:7px}
+#bcWalkwayToneName{display:block;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+#bcWalkwayToneArea{display:block;font-size:10px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+#bcWalkwayColourTone .bc-wt-action{display:flex;align-items:center;gap:5px;flex-shrink:0}
+#bcWalkwayToneValue{font-weight:750;font-size:12px;font-variant-numeric:tabular-nums;min-width:36px;text-align:center}
+#bcWalkwayToneReset{padding:5px 7px;min-height:29px;width:auto;border:1px solid #d5dde7;border-radius:7px;background:white;color:#172033;font-size:11px;cursor:pointer}
+#bcWalkwayColourTone .bc-wt-range{display:grid;grid-template-columns:auto minmax(42px,1fr) auto;gap:7px;align-items:center}
+#bcWalkwayColourTone .bc-wt-range span{font-size:11px;color:#475569}
+#bcWalkwayToneRange{width:100%;min-width:0;padding:0;margin:0;accent-color:#172033;cursor:pointer;touch-action:none}
+#bcWalkwayToneRange:disabled,#bcWalkwayToneReset:disabled{opacity:.45;cursor:default}
+</style>
+<script>
+(function setupWalkwayColourTone(){
+  "use strict";
+  const paletteEl=$("sitePalette");
+  if(!paletteEl||$("bcWalkwayColourTone"))return;
+  const panel=document.createElement("div");
+  panel.id="bcWalkwayColourTone";
+  panel.innerHTML='<div class="bc-wt-head"><div class="bc-wt-sample"><span id="bcWalkwayToneSample"></span><div style="min-width:0"><span id="bcWalkwayToneName">Warna</span><span id="bcWalkwayToneArea">Walkway</span></div></div><div class="bc-wt-action"><output id="bcWalkwayToneValue" for="bcWalkwayToneRange">0%</output><button id="bcWalkwayToneReset" type="button" title="Kembali kepada warna asal">Reset</button></div></div><div class="bc-wt-range"><span>Gelap</span><input id="bcWalkwayToneRange" type="range" min="-50" max="50" step="1" value="0" aria-label="Kecerahan warna walkway"><span>Cerah</span></div>';
+  paletteEl.before(panel);
+  const range=$("bcWalkwayToneRange"),value=$("bcWalkwayToneValue"),reset=$("bcWalkwayToneReset");
+  const sample=$("bcWalkwayToneSample"),name=$("bcWalkwayToneName"),areaName=$("bcWalkwayToneArea");
+
+  function levelNumber(v){return Math.round(Math.max(-50,Math.min(50,Number(v)||0)))}
+  function tonedHex(base,level){
+    const hex=normalizeHexColor(base);
+    if(!hex)return "";
+    const n=levelNumber(level)/100,endpoint=n<0?0:255,weight=Math.abs(n);
+    return "#"+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-weight)+endpoint*weight).toString(16).padStart(2,"0")).join("");
+  }
+  function validTone(tone,actual){
+    const base=normalizeHexColor(tone?.base),level=levelNumber(tone?.level);
+    return base&&level&&tonedHex(base,level)===normalizeHexColor(actual)?{base,level}:null;
+  }
+  function signed(n){return (n>0?"+":"")+n+"%"}
+  function setTone(obj,key,tone){
+    if(tone)obj[key]=tone;
+    else delete obj[key];
+  }
+  function current(){
+    if(state.siteShapeMode==="custom"){
+      // activeSiteArea() normalizes/replaces the array. Do not call it a
+      // second time before mutating this exact area reference.
+      const area=activeSiteArea();
+      if(!area)return null;
+      const color=colorForSiteArea(area);
+      return {obj:area,colorKey:"color",toneKey:"walkwayColourTone",color,brand:brandForSiteArea(area),label:area.name||"Walkway",disabled:!!area.locked||!!area.hidden};
+    }
+    return {obj:state,colorKey:"siteColor",toneKey:"walkwayColourTone",color:normalizeHexColor(state.siteColor),brand:siteBrand(),label:"Walkway",disabled:false};
+  }
+
+  function sync(){
+    const c=current(),tone=c&&validTone(c.obj[c.toneKey],c.color);
+    const color=c?.color||"",base=tone?.base||color,level=tone?.level||0;
+    const disabled=!c||!color||c.disabled;
+    range.disabled=disabled;reset.disabled=disabled||!level;
+    range.value=String(level);value.textContent=signed(level);
+    sample.style.background=color||"transparent";
+    const baseName=base&&c?(colorInfo(base,getDefaultPaletteForBrand(c.brand))?.name||base.toUpperCase()):"Warna";
+    name.textContent=baseName;name.title=baseName;
+    areaName.textContent=c?.label||"Walkway";areaName.title=areaName.textContent;
+    // The official palette retains its original HEX, even for a toned preview.
+    paletteEl.querySelectorAll(".swatch").forEach(button=>{
+      const hit=!!base&&normalizeHexColor(button.dataset.color)===base;
+      button.classList.toggle("is-selected",hit);
+      button.setAttribute("aria-pressed",String(hit));
+      button.style.background=hit&&color?color:button.dataset.color;
+    });
+    if(c&&!tone&&c.obj[c.toneKey])delete c.obj[c.toneKey];
+  }
+  function adjust(raw){
+    const c=current();
+    if(!c||c.disabled||!c.color)return false;
+    const old=validTone(c.obj[c.toneKey],c.color),base=old?.base||c.color,level=levelNumber(raw);
+    if((old?.level||0)===level)return false;
+    const effective=tonedHex(base,level);
+    c.obj[c.colorKey]=effective;
+    setTone(c.obj,c.toneKey,level?{base,level}:null);
+    if($("siteColor"))$("siteColor").value=effective;
+    render();
+    sync();
+    return true;
+  }
+  let pending=false;
+  function finish(){if(pending){pending=false;commitHistory()}}
+  range.addEventListener("input",()=>{if(adjust(range.value))pending=true});
+  ["change","blur","pointerup","pointercancel"].forEach(event=>range.addEventListener(event,finish));
+  reset.addEventListener("click",()=>{finish();if(adjust(0))commitHistory()});
+
+  // Preserve the per-area tone metadata through legacy polygon normalization.
+  let inheritedAreaTone=null;
+  const oldArea=normalizeSiteArea;
+  normalizeSiteArea=function(area){
+    const result=oldArea.apply(this,arguments);
+    const tone=area?.walkwayColourTone||(result.id===inheritedAreaTone?.id?inheritedAreaTone.tone:null);
+    setTone(result,"walkwayColourTone",validTone(tone,result.color));
+    return result;
+  };
+  // Preserve adjustment for new/duplicated custom areas that inherit the
+  // previous area's effective colour, without modifying its source.
+  function inheritAreaTone(fn){
+    return function(){
+      const area=activeSiteArea();
+      const tone=validTone(area?.walkwayColourTone,area?.color);
+      const nextId=Math.max(Number(state.nextSiteAreaId)||1,...(state.siteAreas||[]).map(a=>(Number(a.id)||0)+1));
+      inheritedAreaTone=tone?{id:nextId,tone}:null;
+      try{return fn.apply(this,arguments)}
+      finally{inheritedAreaTone=null}
+    };
+  }
+  const oldAddArea=addCustomSiteArea,oldDuplicateArea=duplicateCustomSiteArea;
+  addCustomSiteArea=inheritAreaTone(oldAddArea);
+  duplicateCustomSiteArea=inheritAreaTone(oldDuplicateArea);
+  $("addCustomSiteArea")?.removeEventListener("click",oldAddArea);
+  $("addCustomSiteArea")?.addEventListener("click",addCustomSiteArea);
+  $("duplicateCustomSiteArea")?.removeEventListener("click",oldDuplicateArea);
+  $("duplicateCustomSiteArea")?.addEventListener("click",duplicateCustomSiteArea);
+  const oldCapture=captureCurrentOptionData;
+  captureCurrentOptionData=function(){
+    const result=oldCapture.apply(this,arguments);
+    setTone(result,"walkwayColourTone",validTone(state.walkwayColourTone,result.siteColor));
+    return result;
+  };
+  const oldNormalize=normalizeOptionData;
+  normalizeOptionData=function(option){
+    const result=oldNormalize.apply(this,arguments);
+    setTone(result,"walkwayColourTone",validTone(option?.walkwayColourTone,result.siteColor));
+    return result;
+  };
+  const oldApply=applyOptionData;
+  applyOptionData=function(option){
+    const result=oldApply.apply(this,arguments);
+    setTone(state,"walkwayColourTone",validTone(option?.walkwayColourTone,state.siteColor));
+    sync();
+    return result;
+  };
+  const oldBlank=makeBlankOptionData;
+  makeBlankOptionData=function(base){
+    const result=oldBlank.apply(this,arguments);
+    const tone=base?base.walkwayColourTone:state.walkwayColourTone;
+    setTone(result,"walkwayColourTone",validTone(tone,result.siteColor));
+    return result;
+  };
+  // Explicit catalogue selection resets the tone, even if the HEX happens
+  // to coincide with the previous adjusted colour.
+  const oldCreate=createPalette;
+  createPalette=function(id,onPick,palette){
+    if(id!=="sitePalette")return oldCreate.apply(this,arguments);
+    return oldCreate.call(this,id,function(color){
+      finish();
+      const c=current();
+      if(c&&!c.disabled)delete c.obj[c.toneKey];
+      return onPick.apply(this,arguments);
+    },palette);
+  };
+  const oldRefresh=refreshPaletteSelections;
+  refreshPaletteSelections=function(){const result=oldRefresh.apply(this,arguments);sync();return result};
+
+  // Keep catalogue names in material/colour legends but distinguish the
+  // visual light/dark preview from the unadjusted paint specification.
+  function labels(){
+    const map=new Map();
+    function add(brand,color,tone){
+      const t=validTone(tone,color);
+      if(!t)return;
+      const nm=colorInfo(t.base,getDefaultPaletteForBrand(brand))?.name||t.base.toUpperCase();
+      const key=surfaceLegendKey(brand,color);
+      if(!map.has(key))map.set(key,new Set());
+      map.get(key).add(nm+" ("+signed(t.level)+" preview)");
+    }
+    if(state.siteShapeMode==="custom"){
+      visibleCustomSiteAreas().forEach(area=>add(brandForSiteArea(area),colorForSiteArea(area),area.walkwayColourTone));
+    }else add(siteBrand(),state.siteColor,state.walkwayColourTone);
+    return map;
+  }
+  const oldUsed=collectUsedColors;
+  collectUsedColors=function(){
+    const items=oldUsed.apply(this,arguments),names=labels();
+    return items.map(item=>{
+      if(item.kind!=="surface"||!/site\s*\/\s*walkway/i.test(item.usage||""))return item;
+      const set=names.get(surfaceLegendKey(item.brand,item.color));
+      if(!set)return item;
+      const title=[...set].join(" / ");
+      return {...item,name:/preview\)/.test(item.name||"")&&!title.includes(item.name)?item.name+" / "+title:title};
+    });
+  };
+  const oldPairs=visibleSurfacePairs;
+  visibleSurfacePairs=function(){
+    const pairs=oldPairs.apply(this,arguments),names=labels();
+    pairs.forEach((item,key)=>{
+      const set=names.get(key);
+      if(set){
+        const title=[...set].join(" / ");
+        item.name=/preview\)/.test(item.name||"")&&!title.includes(item.name)?item.name+" / "+title:title;
+      }
+    });
+    return pairs;
+  };
+  initPalettes();
+  sync();
+})();
+</script>
