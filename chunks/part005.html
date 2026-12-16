@@ -1,9 +1,17 @@
 }
 
+function normalizeBlankPageName(value){
+  return String(value ?? "").replace(/\s+/g," ").trim().slice(0,100);
+}
+function blankProjectPageDisplayName(page,number){
+  return normalizeBlankPageName(page?.blankPageName) || "Blank Page "+number;
+}
+
 function captureCurrentOptionData(){
   syncActiveSiteAreaFromLegacy();
   return {
     pageKind:state.pageKind==="blank" ? "blank" : "option",
+    blankPageName:state.pageKind==="blank" ? normalizeBlankPageName(state.blankPageName) : "",
     siteW:state.siteW,
     siteH:state.siteH,
     siteSizeMode:normalizeSiteSizeMode(state.siteSizeMode),
@@ -92,6 +100,7 @@ function normalizeOptionData(option){
 
   return {
     pageKind:data.pageKind==="blank" ? "blank" : "option",
+    blankPageName:data.pageKind==="blank" ? normalizeBlankPageName(data.blankPageName) : "",
     siteW:Math.max(data.siteShapeMode==="circle"?.1:5,parseFloat(data.siteW ?? state.siteW) || 40),
     siteH:Math.max(data.siteShapeMode==="circle"?.1:5,parseFloat(data.siteH ?? state.siteH) || 40),
     siteSizeMode:normalizeSiteSizeMode(data.siteSizeMode ?? state.siteSizeMode),
@@ -188,6 +197,7 @@ function applyOptionData(optionData){
   const data=normalizeOptionData(optionData);
 
   state.pageKind=data.pageKind;
+  state.blankPageName=data.blankPageName;
   state.siteW=data.siteW;
   state.siteH=data.siteH;
   state.siteSizeMode=normalizeSiteSizeMode(data.siteSizeMode);
@@ -284,6 +294,25 @@ function moveBlankProjectPage(fromIndex,insertionSlot){
   commitHistory();
 }
 
+function renameBlankProjectPage(index){
+  ensureOptionPages();
+  const page=state.optionPages[index];
+  if(!page || page.pageKind!=="blank") return;
+  const number=state.optionPages.slice(0,index+1).filter(p=>p.pageKind==="blank").length;
+  const oldName=normalizeBlankPageName(page.blankPageName);
+  const input=prompt("Rename Blank Page (kosongkan untuk nama asal):",oldName || "Blank Page "+number);
+  if(input===null) return;
+  const nextName=normalizeBlankPageName(input);
+  if(nextName===oldName) return;
+
+  saveCurrentGroupToStore();
+  state.optionPages[index].blankPageName=nextName;
+  if(index===state.projectOption-1) state.blankPageName=nextName;
+  saveCurrentGroupToStore();
+  syncProjectInputs();
+  commitHistory();
+}
+
 function renderBlankPageReorderList(){
   const panel=$("reorderProjectPagesPanel");
   if(!panel || panel.hidden) return;
@@ -294,7 +323,7 @@ function renderBlankPageReorderList(){
   state.optionPages.forEach((page,index)=>{
     const blank=page.pageKind==="blank";
     const number=blank ? ++blankNo : ++optionNo;
-    const name=blank ? "Blank Page "+number
+    const name=blank ? blankProjectPageDisplayName(page,number)
       : (window.BinaCourtStandardOptions?.labelForOptionData?.(page,number) || "Option "+number);
     const row=document.createElement("div");
     row.className="bc-page-order-row"+(blank?" is-blank":"");
@@ -314,6 +343,15 @@ function renderBlankPageReorderList(){
     row.appendChild(label);
 
     if(blank){
+      const renameButton=document.createElement("button");
+      renameButton.type="button";
+      renameButton.className="bc-page-order-rename";
+      renameButton.dataset.rename="true";
+      renameButton.title="Rename "+name;
+      renameButton.setAttribute("aria-label","Rename "+name);
+      renameButton.textContent="✎";
+      row.appendChild(renameButton);
+
       const moveButtons=document.createElement("span");
       moveButtons.className="bc-page-order-moves";
       [[-1,"↑","Naik satu page"],[1,"↓","Turun satu page"]].forEach(([step,glyph,title])=>{
@@ -359,6 +397,8 @@ function ensureBlankPageReorderControls(){
       '#projectBar .bc-page-order-handle{font-size:19px;line-height:1;color:#64748b;flex:0 0 19px;text-align:center}' +
       '#projectBar .bc-page-order-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;color:#334155}' +
       '#projectBar .bc-page-order-moves{display:flex;gap:4px}' +
+      '#projectBar .bc-page-order-rename{width:30px!important;min-width:30px!important;height:28px!important;padding:0!important;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#334155;font-size:14px!important;cursor:pointer}' +
+      '#projectBar .bc-page-order-rename:hover{border-color:#2563eb;color:#1d4ed8}' +
       '#projectBar .bc-page-order-step{width:29px!important;min-width:29px!important;height:28px!important;padding:0!important;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#334155;font-size:14px!important;cursor:pointer}' +
       '#projectBar .bc-page-order-step:disabled{opacity:.3;cursor:default}';
     document.head.appendChild(style);
@@ -374,6 +414,20 @@ function ensureBlankPageReorderControls(){
     trigger.title="Tarik Blank Page ke posisi yang dikehendaki";
     trigger.setAttribute("aria-expanded","false");
     actions.appendChild(trigger);
+  }
+  if(!$("renameSelectedBlankPage")){
+    const renameButton=document.createElement("button");
+    renameButton.id="renameSelectedBlankPage";
+    renameButton.type="button";
+    renameButton.className="project-mini-action bc-reorder-pages-button";
+    renameButton.textContent="✎ Rename";
+    renameButton.title="Rename Blank Page yang dipilih";
+    renameButton.addEventListener("click",()=>renameBlankProjectPage(state.projectOption-1));
+    actions.appendChild(renameButton);
+  }
+  const selectedRenameButton=$("renameSelectedBlankPage");
+  if(selectedRenameButton){
+    selectedRenameButton.hidden=state.optionPages[state.projectOption-1]?.pageKind!=="blank";
   }
   if(!panel){
     panel=document.createElement("div");
@@ -424,6 +478,12 @@ function ensureBlankPageReorderControls(){
       panel.querySelectorAll(".dragging,.drop-before,.drop-after").forEach(el=>el.classList.remove("dragging","drop-before","drop-after"));
     });
     panel.addEventListener("click",event=>{
+      const button=event.target.closest("button[data-rename]");
+      if(!button) return;
+      const row=button.closest(".bc-page-order-row");
+      if(row) renameBlankProjectPage(Number(row.dataset.pageIndex));
+    });
+    panel.addEventListener("click",event=>{
       const button=event.target.closest("button[data-move]");
       if(!button) return;
       const row=button.closest(".bc-page-order-row");
@@ -452,7 +512,7 @@ function updateOptionControls(){
     const option=document.createElement("option");
     option.value=String(index+1);
     if(page.pageKind==="blank"){
-      option.textContent="▤ Blank Page "+(++blankCount);
+      option.textContent="▤ "+blankProjectPageDisplayName(page,++blankCount);
     }else{
       const number=++optionCount;
       option.textContent=window.BinaCourtStandardOptions?.labelForOptionData?.(page,number) || "Option "+number;
@@ -521,6 +581,7 @@ function addBlankProjectPage(){
   const blank=normalizeOptionData({
     ...makeBlankOptionData(source),
     pageKind:"blank",
+    blankPageName:"",
     siteSizeMode:"manual",
     siteDimensionUnits:cloneData(source.siteDimensionUnits || {w:"m",h:"m"}),
     siteShapeMode:"custom",
