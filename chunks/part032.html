@@ -203,7 +203,7 @@ async function renderClientPreview(token){
     const p=pages[i];state.projectGroup=p.groupIndex;state.projectOption=p.optionNumber;applyOptionData(cloneData(p.optionData));render({preserveStagePosition:false});
     const base=await svgToCanvas(1000),canvas=p.isBlank?buildBlankPageCanvas(base):await buildDrawingExportCanvas(base,p.groupName,p.displayNumber),url=canvas.toDataURL("image/jpeg",0.72);
     const card=document.createElement("label");card.className="bcClientPage";card.dataset.group=p.groupIndex;card.dataset.option=p.optionNumber;
-    const pageLabel=p.isBlank?"Blank Page "+p.displayNumber:p.groupName+" — Option "+p.displayNumber;
+    const pageLabel=p.isBlank?(p.optionData?.blankPageName||"Blank Page "+p.displayNumber):p.groupName+" — Option "+p.displayNumber;
     card.innerHTML='<img alt="'+esc(pageLabel)+'" src="'+url+'"><div class="bcClientPageFoot"><b>'+esc(pageLabel)+'</b>'+(p.isBlank?'':'<span class="bcClientChoose"><input type="radio" name="bcClientOption"> Choose</span>')+'</div>';
     if(!p.isBlank) card.querySelector("input").onchange=()=>{selected={group:p.groupIndex,option:p.optionNumber,label:pageLabel};document.querySelectorAll(".bcClientPage").forEach(x=>x.classList.toggle("selected",x===card));$("bcClientSelected").value=selected.label};
     pageHost.appendChild(card);
