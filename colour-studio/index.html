@@ -2630,7 +2630,7 @@ async function addViewFromFile(file){
  const url=URL.createObjectURL(file);
  try{const img=await loadImage(url);const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.round(img.naturalWidth*scale),h=Math.round(img.naturalHeight*scale);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);syncActiveView();
   schemes.forEach(s=>schemeViewIds(s));
-  const id=makeId();views.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,65)||'Sudut '+(schemeViews().length+1),width:w,height:h,photo:c.toDataURL('image/jpeg',.9),masks:{}});schemeViewIds().push(id);setDirty();await switchView(id);toast('Gambar ditambah kepada '+currentScheme().name+' sahaja. Option lain kekal.');
+  const id=makeId();views.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,65)||'Sudut '+(schemeViews().length+1),width:w,height:h,photo:c.toDataURL('image/jpeg',.9),masks:{}});schemeViewIds().push(id);currentScheme().a3Frames=a3PresetFrames(schemeViewIds());setDirty();await switchView(id);toast('Gambar ditambah kepada '+currentScheme().name+' sahaja. Option lain kekal.');
  }catch(e){toast('Gagal tambah sudut: '+e.message)}finally{URL.revokeObjectURL(url);}
 }
 async function deleteView(id){
@@ -2646,7 +2646,7 @@ async function deleteView(id){
  }
  schemes.forEach(s=>schemeViewIds(s)); // freeze legacy memberships before removing this image
  scheme.viewIds=scheme.viewIds.filter(v=>v!==id);
- scheme.a3Frames=Array.isArray(scheme.a3Frames)?scheme.a3Frames.filter(f=>f.viewId!==id):null;
+ scheme.a3Frames=a3PresetFrames(scheme.viewIds); // one remaining picture fills the proposal area
  const referenced=schemes.some(s=>schemeViewIds(s).includes(id));
  if(!referenced){
   views=views.filter(v=>v.id!==id);
