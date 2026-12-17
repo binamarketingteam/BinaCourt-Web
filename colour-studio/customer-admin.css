@@ -1,0 +1,12 @@
+#cvOverlay{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:18px;background:#1028439c}
+#cvOverlay[hidden]{display:none!important}#cvPanel{width:min(640px,100%);max-height:92dvh;overflow:auto;border-radius:16px;background:#fff;box-shadow:0 24px 70px #0c234b4d;padding:22px;color:#213547;font:14px Inter,"Segoe UI",Arial,sans-serif}
+#cvPanel h2{font-size:21px;margin:0}#cvPanel h3{font-size:15px;margin:18px 0 11px}#cvPanel p{line-height:1.5;color:#5a6e81;font-size:13px}
+#cvPanel .cv-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}#cvPanel label{display:block;font-size:12px;font-weight:700;color:#3b556c;margin:12px 0 5px}
+#cvPanel input[type=text],#cvPanel select{width:100%;border:1px solid #cbd7e3;border-radius:9px;padding:10px;font:inherit}
+#cvPanel .cv-row{display:flex;align-items:center;gap:10px;margin:8px 0;padding:9px;border:1px solid #e2e9f0;border-radius:10px}#cvPanel .cv-row label{margin:0;flex:1;font-size:13px}
+#cvPanel .cv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}#cvPanel button{padding:9px 12px;background:#f9fafb;border:1px solid #ccdbe6;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;color:#24445f}
+#cvPanel button.cv-primary{background:#173b71;border-color:#173b71;color:#fff}#cvPanel button.cv-danger{color:#a53b3b}#cvPanel button:disabled{opacity:.55;cursor:not-allowed}
+#cvPanel .cv-muted{color:#718193;font-size:12px}#cvPanel .cv-card{display:flex;align-items:center;gap:12px;border:1px solid #e0e9f1;padding:10px;border-radius:11px;margin:9px 0}
+#cvPanel .cv-card img{width:86px;height:67px;object-fit:cover;border-radius:7px;background:#eff3f7}#cvPanel .cv-card-content{flex:1;min-width:0}#cvPanel .cv-card strong{display:block;font-size:13px}
+#cvPanel .cv-card small{display:block;font-size:11px;color:#637c90;margin:3px 0}#cvPanel .cv-card-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+#cvPanel .cv-card-actions button{padding:5px 7px;font-size:11px}@media(max-width:700px){#cvPanel{padding:15px;max-height:95dvh}#cvPanel .cv-card img{width:65px;height:55px}#visualizerMenuBtn{padding:8px 6px;font-size:11px}}
