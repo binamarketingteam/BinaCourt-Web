@@ -68,6 +68,11 @@ jobs:
           # Separate Bina Paint Colour Scheme Studio; leaves BinaCourt unchanged.
           mkdir -p _site/colour-studio
           cp colour-studio/index.html _site/colour-studio/index.html
+          # Customer Visualizer publishing panel and public mobile experience.
+          cp colour-studio/customer-admin.js _site/colour-studio/customer-admin.js
+          cp colour-studio/customer-admin.css _site/colour-studio/customer-admin.css
+          mkdir -p _site/colour-studio/visualizer
+          cp colour-studio/visualizer/index.html _site/colour-studio/visualizer/index.html
           mkdir -p _site/colour-studio/vendor
           cp colour-studio/vendor/html2pdf.bundle.min.js _site/colour-studio/vendor/html2pdf.bundle.min.js
           # Fixed Bina Paint reference cover image used by A3 PDF page one.
