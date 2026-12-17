@@ -46,6 +46,38 @@ canvas{width:100%;height:auto;display:block;touch-action:manipulation}.viewer-to
 footer{text-align:center;color:#7890a0;font-size:12px;margin:33px auto 0;max-width:700px;line-height:1.6}
 #notice{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#1a3959;color:#fff;border-radius:10px;padding:12px 16px;font-size:13px;max-width:90vw;box-shadow:0 4px 20px #1115;z-index:10}
 @media(max-width:760px){header{padding:13px 16px}.wrap{padding-top:15px}.hero{padding:23px 20px;border-radius:15px}.editor{grid-template-columns:1fr}.viewer,.settings{padding:12px}.view-title h2{font-size:16px}.swatches{grid-template-columns:repeat(8,1fr)}.swatch{min-height:37px}.group-head{margin-top:22px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.house-title{font-size:13px}.house-meta{padding:10px}}
+
+/* Mobile live preview: keeps the house visible while scrolling colour choices. */
+.mobile-preview-controls,.mobile-preview-status{display:none}
+.preview-dialog{border:0;border-radius:18px;background:#fff;color:#192a3c;padding:14px;width:min(96vw,980px);max-width:980px;max-height:94dvh;box-shadow:0 18px 70px #101e3080}
+.preview-dialog[open]{display:flex;flex-direction:column;gap:12px}
+.preview-dialog::backdrop{background:rgba(12,26,43,.82)}
+.preview-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.preview-dialog-head strong{font-size:15px}
+.preview-dialog #zoomCanvas{display:block;max-width:100%;width:auto;height:auto;max-height:calc(90dvh - 90px);object-fit:contain;align-self:center;background:#edf1f5;border-radius:10px}
+@media(max-width:760px){
+ .editor{display:block}
+ .viewer{position:sticky;top:0;z-index:5;margin-bottom:10px;padding:9px;border-radius:0 0 14px 14px;box-shadow:0 8px 21px #1c3a5226}
+ .view-title{margin-bottom:6px;gap:8px}
+ .view-title>div:first-child{min-width:0;flex:1}
+ .view-title h2{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .view-title p{display:none}
+ .mobile-preview-controls{display:flex;align-items:center;gap:5px;flex:none}
+ .mobile-preview-controls .btn{padding:7px 8px;font-size:11px;white-space:nowrap}
+ .canvas-wrap{display:flex;align-items:center;justify-content:center;min-height:0}
+ #houseCanvas{width:auto;max-width:100%;height:auto;max-height:clamp(145px,30dvh,245px);object-fit:contain}
+ .mobile-preview-status{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;font-size:11px;color:#647b8c}
+ .mobile-preview-status span:first-child{color:#1c7152;font-weight:800;white-space:nowrap}
+ #activeZoneLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .viewer-tools{display:none;margin-top:8px;gap:5px}
+ .viewer.tools-open .viewer-tools{display:flex}
+ .viewer-tools .btn{flex:1 1 46%;padding:8px 6px;font-size:12px}
+ .settings{padding:12px}
+}
+@media(max-width:370px){
+ .mobile-preview-controls .btn{padding:6px;font-size:10px}
+ .view-title h2{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -59,10 +91,11 @@ footer{text-align:center;color:#7890a0;font-size:12px;margin:33px auto 0;max-wid
 <section id="workspace" hidden>
  <button class="back" id="goBack">← Pilih rumah lain</button>
  <div class="editor">
-  <div class="viewer">
-   <div class="view-title"><div><h2 id="houseTitle"></h2><p>Tap warna di sebelah kanan untuk mengubah bahagian rumah.</p></div></div>
+  <div class="viewer" id="viewerCard">
+   <div class="view-title"><div><h2 id="houseTitle"></h2><p>Tap warna di sebelah kanan untuk mengubah bahagian rumah.</p></div><div class="mobile-preview-controls"><button class="btn" id="expandPreviewBtn" type="button" aria-label="Besarkan pratonton rumah">⛶ Besarkan</button><button class="btn" id="actionsToggle" type="button" aria-expanded="false" aria-controls="viewerTools">⋯ Menu</button></div></div>
    <div class="canvas-wrap"><canvas id="houseCanvas" aria-label="Gambar rumah yang boleh diubah warna"></canvas></div>
-   <div class="viewer-tools">
+   <div class="mobile-preview-status"><span>● Live Preview</span><span id="activeZoneLabel">Pilih bahagian rumah</span></div>
+    <div class="viewer-tools" id="viewerTools">
     <button class="btn" id="compareBtn">◉ Lihat asal</button><button class="btn" id="resetBtn">↺ Reset</button>
     <button class="btn dark" id="saveBtn">↓ Simpan Gambar</button><button class="btn yellow" id="shareBtn">↗ Kongsi Pilihan</button>
    </div>
@@ -79,6 +112,7 @@ footer{text-align:center;color:#7890a0;font-size:12px;margin:33px auto 0;max-wid
 </section>
 <footer>Colour Festival | Year End Sale · Bina Paint. Visualisasi untuk rujukan pemilihan warna sahaja.</footer>
 </main>
+<dialog id="previewDialog" class="preview-dialog" aria-label="Pratonton warna rumah yang dibesarkan"><div class="preview-dialog-head"><strong>Pratonton warna rumah</strong><button type="button" class="btn" id="closePreviewBtn">✕ Tutup</button></div><canvas id="zoomCanvas" aria-label="Gambar rumah dengan warna pilihan"></canvas></dialog>
 <div id="notice" hidden role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
@@ -104,6 +138,21 @@ function init(){
  $('saveBtn').onclick=function(){if(!current)return;compare=false;draw();$('houseCanvas').toBlob(function(blob){if(!blob)return message('Tidak dapat simpan gambar');var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=(current.title||'Bina-Colour-Scheme').replace(/[^a-zA-Z0-9_-]/g,'-')+'.png';a.click();setTimeout(function(){URL.revokeObjectURL(url)},2500)},'image/png')};
  $('shareBtn').onclick=function(){if(!current)return;var text='Pilihan Warna Bina Paint - '+current.title+'\n'+current.layers.map(function(l){return l.name+': '+((findColour(l.hex)||{}).code||l.hex)+' '+((findColour(l.hex)||{}).name||'')}).join('\n')+'\n'+location.href;if(navigator.share){navigator.share({title:'Pilihan Warna Bina Paint',text:text}).catch(function(){})}else{window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')}};
  $('colourSearch').oninput=colours;
+ $('actionsToggle').onclick=function(){
+  var expanded=$('viewerCard').classList.toggle('tools-open');
+  $('actionsToggle').setAttribute('aria-expanded',String(expanded));
+  $('actionsToggle').textContent=expanded?'✕ Tutup':'⋯ Menu';
+ };
+ $('expandPreviewBtn').onclick=function(){
+  if(!current)return;
+  var dlg=$('previewDialog');
+  if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','');
+  syncZoomCanvas();
+ };
+ $('closePreviewBtn').onclick=function(){
+  var dlg=$('previewDialog');
+  if(typeof dlg.close==='function')dlg.close();else dlg.removeAttribute('open');
+ };
 }
 async function loadGallery(){
  try{
@@ -138,6 +187,8 @@ async function openHouse(id){
   sourceImage=base;maskImages=loaded;selectedLayer=0;compare=false;
   $('catalog').hidden=true;$('workspace').hidden=false;$('houseTitle').textContent=current.title;
   $('compareBtn').textContent='◉ Lihat asal';$('colourSearch').value='';
+  $('viewerCard').classList.remove('tools-open');
+  $('actionsToggle').setAttribute('aria-expanded','false');$('actionsToggle').textContent='⋯ Menu';
   var c=$('houseCanvas');c.width=payload.width||base.naturalWidth;c.height=payload.height||base.naturalHeight;
   history.replaceState({},'',location.pathname+'?template='+encodeURIComponent(id));zones();colours();draw();window.scrollTo(0,0);
  }catch(e){message('Gagal membuka rumah. '+(e.message||'Cuba semula.'))}
@@ -148,6 +199,7 @@ function zones(){
  $('zones').innerHTML=current.layers.map(function(l,i){return '<button class="zone '+(i===selectedLayer?'active':'')+'" data-zone="'+i+'"><i class="dot" style="background:'+esc(l.hex)+'"></i>'+esc(l.name)+'</button>'}).join('');
  $('zones').querySelectorAll('[data-zone]').forEach(function(b){b.onclick=function(){selectedLayer=Number(b.dataset.zone);zones();colours()}});
  $('selectionSummary').innerHTML=current.layers.map(function(l){var p=findColour(l.hex);return '<div class="summary-row"><span>'+esc(l.name)+'</span><span>'+esc(p&&p.code?p.code:l.hex)+' · '+esc(p&&p.name?p.name:'')+'</span></div>'}).join('');
+ $('activeZoneLabel').textContent=current.layers[selectedLayer].name+' · '+current.layers[selectedLayer].hex;
 }
 function colours(){
  if(!current)return;
@@ -163,7 +215,7 @@ function draw(){if(scheduled)return;scheduled=true;requestAnimationFrame(functio
 function paintCanvas(){
  if(!current||!sourceImage)return;
  var c=$('houseCanvas'),ctx=c.getContext('2d',{willReadFrequently:false});ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(sourceImage,0,0,c.width,c.height);
- if(compare)return;
+ if(compare){syncZoomCanvas();return;}
  var t=document.createElement('canvas');t.width=c.width;t.height=c.height;var x=t.getContext('2d');
  current.layers.forEach(function(layer,i){
   if(!maskImages[i]||!/^#[0-9a-f]{6}$/i.test(layer.hex))return;
@@ -173,6 +225,18 @@ function paintCanvas(){
   ctx.drawImage(t,0,0);
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
  });
+ syncZoomCanvas();
+}
+function syncZoomCanvas(){
+ var dlg=$('previewDialog');
+ if(!dlg.open)return;
+ var src=$('houseCanvas'),dest=$('zoomCanvas');
+ if(!src.width||!src.height)return;
+ if(dest.width!==src.width)dest.width=src.width;
+ if(dest.height!==src.height)dest.height=src.height;
+ var ctx=dest.getContext('2d');
+ ctx.clearRect(0,0,dest.width,dest.height);
+ ctx.drawImage(src,0,0);
 }
 init();
 })();
