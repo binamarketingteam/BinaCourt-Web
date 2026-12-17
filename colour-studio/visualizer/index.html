@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#122b4a">
+<title>BINA Colour Visualizer | Bina Paint</title>
+<style>
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#192a3c;background:#f4f6f9;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:3px solid #f5c943;outline-offset:2px}
+header{background:#132e54;color:white;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px max(16px,calc((100vw - 1170px)/2))}
+.logo{font-size:18px;font-weight:900;letter-spacing:.7px}.logo span{display:block;color:#f9c947;font-size:10px;font-weight:700;letter-spacing:2px;margin-top:3px}
+header small{font-size:12px;color:#d9e6f1}.wrap{max-width:1170px;margin:0 auto;padding:24px 16px 80px}
+.hero{background:linear-gradient(120deg,#163d71,#225895);color:white;border-radius:20px;padding:27px 28px;box-shadow:0 8px 24px #12284215}
+.hero h1{font-size:clamp(22px,4vw,32px);line-height:1.15;margin:0 0 10px}.hero p{color:#e5eff9;margin:0;line-height:1.55;max-width:700px;font-size:14px}
+.group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:25px 0 16px;flex-wrap:wrap}.group-head h2{font-size:20px;margin:0}.tabs{display:flex;gap:8px}
+.tab{padding:9px 16px;background:#fff;border:1px solid #ced9e5;border-radius:10px;color:#263e55;font-weight:700}
+.tab.active{background:#183f73;border-color:#183f73;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.house{border:1px solid #dce4ef;background:#fff;border-radius:16px;overflow:hidden;text-align:left;padding:0;box-shadow:0 3px 11px #17354d0d;transition:transform .14s,box-shadow .14s;display:block;width:100%}
+.house:hover{transform:translateY(-2px);box-shadow:0 8px 24px #17354d18}.house img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#e8eff4}
+.house-meta{padding:12px 14px}.house-title{display:block;font-size:16px;font-weight:800}.house-type{font-size:12px;color:#667b8c;margin-top:4px}
+.empty{text-align:center;padding:64px 18px;background:white;border:1px dashed #cbd8e4;border-radius:16px;color:#566c80;line-height:1.6}
+#workspace[hidden],#catalog[hidden]{display:none!important}.back{border:0;background:transparent;padding:8px 0;color:#215789;font-weight:750;margin-bottom:13px}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:19px;align-items:start}
+.viewer,.settings{background:#fff;border:1px solid #dce5ef;border-radius:17px;padding:15px;box-shadow:0 4px 16px #253d570b}
+.view-title{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:11px}
+.view-title h2{font-size:18px;margin:0}.view-title p{font-size:12px;color:#657c90;margin:4px 0 0}
+.canvas-wrap{background:#edf1f5;border-radius:11px;overflow:hidden;position:relative}
+canvas{width:100%;height:auto;display:block;touch-action:manipulation}.viewer-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{background:#f9fbfd;border:1px solid #d3dfe8;border-radius:10px;padding:10px 12px;font-weight:700;color:#183b5a}
+.btn.dark{background:#183f73;border-color:#183f73;color:white}.btn.yellow{background:#f6cb50;border-color:#f6cb50;color:#192a3b}
+.settings h3{font-size:14px;margin:0 0 11px}.zone-list{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+.zone{border:1px solid #cddbe6;border-radius:10px;padding:9px;background:#fff;font-size:12px;display:flex;align-items:center;gap:6px;max-width:100%;text-align:left}
+.zone.active{border-color:#215b9c;background:#eaf2fa;color:#123b68;font-weight:800}
+.dot{width:15px;height:15px;flex:0 0 15px;border:1px solid #ffffffad;border-radius:4px}
+.field{width:100%;border:1px solid #d0dce8;border-radius:10px;padding:11px;margin:0 0 12px;background:#fff;color:#20354b;font-size:14px}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;max-height:235px;overflow-y:auto;padding:2px}
+.swatch{min-height:39px;border-radius:9px;border:2px solid #e7eaf0;position:relative}
+.swatch.active{outline:2px solid #123b6b;outline-offset:1px}.swatch.active:after{content:"✓";color:white;text-shadow:0 1px 3px #000;position:absolute;inset:0;display:grid;place-items:center}
+.swatch-caption{color:#657b8d;font-size:12px;min-height:36px;margin:10px 0 7px}
+.tip{font-size:11px;line-height:1.5;color:#6a7e90;margin:12px 0 0}
+.summary{display:grid;grid-template-columns:1fr;gap:7px;padding-top:15px;border-top:1px solid #e5eaf0;margin-top:15px}
+.summary-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px}
+.summary-row span:last-child{font-weight:750;text-align:right}
+footer{text-align:center;color:#7890a0;font-size:12px;margin:33px auto 0;max-width:700px;line-height:1.6}
+#notice{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#1a3959;color:#fff;border-radius:10px;padding:12px 16px;font-size:13px;max-width:90vw;box-shadow:0 4px 20px #1115;z-index:10}
+@media(max-width:760px){header{padding:13px 16px}.wrap{padding-top:15px}.hero{padding:23px 20px;border-radius:15px}.editor{grid-template-columns:1fr}.viewer,.settings{padding:12px}.view-title h2{font-size:16px}.swatches{grid-template-columns:repeat(8,1fr)}.swatch{min-height:37px}.group-head{margin-top:22px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.house-title{font-size:13px}.house-meta{padding:10px}}
+</style>
+</head>
+<body>
+<header><div class="logo">BINA PAINT<span>COLOURS OF HAPPINESS</span></div><small>Colour Visualizer</small></header>
+<main class="wrap">
+<section id="catalog">
+ <div class="hero"><h1>Jadi Colour Designer Rumah Anda!</h1><p>Pilih rumah, cuba kombinasi warna Bina Paint dan tunjukkan pilihan anda kepada Colour Consultant kami.</p></div>
+ <div class="group-head"><h2>Pilih gambar rumah</h2><div class="tabs"><button class="tab active" data-kind="all">Semua</button><button class="tab" data-kind="exterior">Exterior</button><button class="tab" data-kind="interior">Interior</button></div></div>
+ <div id="gallery" class="grid"><div class="empty">Memuatkan pilihan rumah…</div></div>
+</section>
+<section id="workspace" hidden>
+ <button class="back" id="goBack">← Pilih rumah lain</button>
+ <div class="editor">
+  <div class="viewer">
+   <div class="view-title"><div><h2 id="houseTitle"></h2><p>Tap warna di sebelah kanan untuk mengubah bahagian rumah.</p></div></div>
+   <div class="canvas-wrap"><canvas id="houseCanvas" aria-label="Gambar rumah yang boleh diubah warna"></canvas></div>
+   <div class="viewer-tools">
+    <button class="btn" id="compareBtn">◉ Lihat asal</button><button class="btn" id="resetBtn">↺ Reset</button>
+    <button class="btn dark" id="saveBtn">↓ Simpan Gambar</button><button class="btn yellow" id="shareBtn">↗ Kongsi Pilihan</button>
+   </div>
+  </div>
+  <div class="settings">
+   <h3>1. Pilih bahagian rumah</h3><div class="zone-list" id="zones"></div>
+   <h3>2. Pilih warna Bina Paint</h3>
+   <input class="field" type="search" id="colourSearch" placeholder="Cari nama atau kod warna…" aria-label="Cari kod warna Bina Paint">
+   <div class="swatches" id="swatches"></div><div class="swatch-caption" id="colourCaption">Pilih warna di atas.</div>
+   <div class="summary"><h3>Warna pilihan anda</h3><div id="selectionSummary"></div></div>
+   <p class="tip">Warna pada skrin hanyalah visualisasi. Sila semak sampel warna fizikal dengan team sales sebelum membuat pembelian.</p>
+  </div>
+ </div>
+</section>
+<footer>Colour Festival | Year End Sale · Bina Paint. Visualisasi untuk rujukan pemilihan warna sahaja.</footer>
+</main>
+<div id="notice" hidden role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script>
+(function(){
+'use strict';
+var ENDPOINT='https://thvpxsqrkusxbmeaojiv.supabase.co';
+var API_KEY='sb_publishable_damFcLVhqwglcU8tJWlfBA_ZYb15BrM';
+var BUCKET='colour-visualizer-public';
+var client=null, rows=[],filter='all',current=null,selectedLayer=0,compare=false,sourceImage=null,maskImages=[],palette=[],timer=0;
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function message(s){var n=$('notice');n.textContent=s;n.hidden=false;clearTimeout(timer);timer=setTimeout(function(){n.hidden=true},3500)}
+function paletteValid(p){return p && /^#[0-9A-Fa-f]{6}$/.test(p.hex||'') && (p.code||p.name)}
+function photo(url){return new Promise(function(resolve,reject){var im=new Image();im.onload=function(){resolve(im)};im.onerror=function(){reject(new Error('Gagal memuatkan gambar.'))};im.src=url})}
+function init(){
+ if(!window.supabase || !window.supabase.createClient){$('gallery').innerHTML='<div class="empty">Sambungan diperlukan untuk membuka Colour Visualizer.</div>';return}
+ client=window.supabase.createClient(ENDPOINT,API_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ loadGallery();
+ document.querySelectorAll('[data-kind]').forEach(function(btn){btn.addEventListener('click',function(){filter=btn.dataset.kind;document.querySelectorAll('[data-kind]').forEach(function(b){b.classList.toggle('active',b===btn)});gallery()})});
+ $('goBack').onclick=function(){history.replaceState({},'',location.pathname);$('workspace').hidden=true;$('catalog').hidden=false;current=null;window.scrollTo(0,0)};
+ $('compareBtn').onclick=function(){compare=!compare;$('compareBtn').textContent=compare?'◉ Kembali ke warna':'◉ Lihat asal';draw()};
+ $('resetBtn').onclick=function(){if(!current)return;current.layers.forEach(function(l){l.hex=l.originalHex});compare=false;$('compareBtn').textContent='◉ Lihat asal';zones();colours();draw()};
+ $('saveBtn').onclick=function(){if(!current)return;compare=false;draw();$('houseCanvas').toBlob(function(blob){if(!blob)return message('Tidak dapat simpan gambar');var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=(current.title||'Bina-Colour-Scheme').replace(/[^a-zA-Z0-9_-]/g,'-')+'.png';a.click();setTimeout(function(){URL.revokeObjectURL(url)},2500)},'image/png')};
+ $('shareBtn').onclick=function(){if(!current)return;var text='Pilihan Warna Bina Paint - '+current.title+'\n'+current.layers.map(function(l){return l.name+': '+((findColour(l.hex)||{}).code||l.hex)+' '+((findColour(l.hex)||{}).name||'')}).join('\n')+'\n'+location.href;if(navigator.share){navigator.share({title:'Pilihan Warna Bina Paint',text:text}).catch(function(){})}else{window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')}};
+ $('colourSearch').oninput=colours;
+}
+async function loadGallery(){
+ try{
+  var result=await client.from('colour_visualizer_templates').select('id,title,category,thumbnail,storage_path,sort_order,updated_at').eq('is_published',true).order('sort_order',{ascending:true}).order('updated_at',{ascending:false}).limit(100);
+  if(result.error)throw result.error;
+  rows=result.data||[];gallery();
+  var id=new URLSearchParams(location.search).get('template');
+  if(id&&rows.some(function(r){return r.id===id}))openHouse(id);
+ }catch(e){$('gallery').innerHTML='<div class="empty">Gagal memuatkan rumah. Semak sambungan internet dan cuba refresh halaman.</div>'}
+}
+function gallery(){
+ var list=rows.filter(function(r){return filter==='all'||r.category===filter});
+ if(!list.length){$('gallery').innerHTML='<div class="empty">Belum ada template '+(filter==='all'?'rumah':'kategori ini')+' yang diterbitkan. Sila cuba lagi selepas team Bina Paint menyediakan pilihan rumah.</div>';return}
+ $('gallery').innerHTML=list.map(function(r){return '<button class="house" data-house="'+esc(r.id)+'"><img alt="Gambar '+esc(r.title)+'" src="'+esc(r.thumbnail||'')+'" loading="lazy"><div class="house-meta"><span class="house-title">'+esc(r.title)+'</span><span class="house-type">'+(r.category==='interior'?'Interior':'Exterior')+' · Cuba warna →</span></div></button>'}).join('');
+ $('gallery').querySelectorAll('[data-house]').forEach(function(btn){btn.onclick=function(){openHouse(btn.dataset.house)}});
+}
+async function openHouse(id){
+ var row=rows.find(function(r){return r.id===id});if(!row)return;
+ message('Memuatkan gambar dan layer…');
+ try{
+  var res=await client.storage.from(BUCKET).download(row.storage_path);
+  if(res.error)throw res.error;
+  var payload=JSON.parse(await res.data.text());
+  if(payload.schemaVersion!==1||!payload.photo||!Array.isArray(payload.layers)||!payload.layers.length)throw Error('Data template tidak lengkap');
+  var base=await photo(payload.photo);
+  var loaded=await Promise.all(payload.layers.map(function(l){return photo(l.mask)}));
+  var available=(payload.palette||[]).filter(paletteValid);
+  var unique=new Map();available.forEach(function(p){unique.set((p.code||'')+'-'+p.hex,{code:p.code||'',name:p.name||'',hex:p.hex.toUpperCase()})});
+  palette=Array.from(unique.values());
+  if(!palette.length){payload.layers.forEach(function(l){unique.set(l.hex,{code:'',name:'Warna asal',hex:l.hex})});palette=Array.from(unique.values())}
+  current={id:id,title:row.title,category:row.category,layers:payload.layers.map(function(l){return Object.assign({},l,{hex:l.hex||'#FFFFFF',originalHex:l.hex||'#FFFFFF'})})};
+  sourceImage=base;maskImages=loaded;selectedLayer=0;compare=false;
+  $('catalog').hidden=true;$('workspace').hidden=false;$('houseTitle').textContent=current.title;
+  $('compareBtn').textContent='◉ Lihat asal';$('colourSearch').value='';
+  var c=$('houseCanvas');c.width=payload.width||base.naturalWidth;c.height=payload.height||base.naturalHeight;
+  history.replaceState({},'',location.pathname+'?template='+encodeURIComponent(id));zones();colours();draw();window.scrollTo(0,0);
+ }catch(e){message('Gagal membuka rumah. '+(e.message||'Cuba semula.'))}
+}
+function findColour(hex){return palette.find(function(p){return p.hex.toUpperCase()===String(hex).toUpperCase()})}
+function zones(){
+ if(!current)return;
+ $('zones').innerHTML=current.layers.map(function(l,i){return '<button class="zone '+(i===selectedLayer?'active':'')+'" data-zone="'+i+'"><i class="dot" style="background:'+esc(l.hex)+'"></i>'+esc(l.name)+'</button>'}).join('');
+ $('zones').querySelectorAll('[data-zone]').forEach(function(b){b.onclick=function(){selectedLayer=Number(b.dataset.zone);zones();colours()}});
+ $('selectionSummary').innerHTML=current.layers.map(function(l){var p=findColour(l.hex);return '<div class="summary-row"><span>'+esc(l.name)+'</span><span>'+esc(p&&p.code?p.code:l.hex)+' · '+esc(p&&p.name?p.name:'')+'</span></div>'}).join('');
+}
+function colours(){
+ if(!current)return;
+ var q=$('colourSearch').value.trim().toLowerCase();
+ var filtered=palette.filter(function(p){return !q||[p.code,p.name,p.hex].some(function(s){return s.toLowerCase().includes(q)})}).slice(0,96);
+ var active=current.layers[selectedLayer];
+ $('swatches').innerHTML=filtered.map(function(p,i){return '<button class="swatch '+(p.hex.toUpperCase()===active.hex.toUpperCase()?'active':'')+'" type="button" title="'+esc([p.code,p.name].filter(Boolean).join(' · '))+'" aria-label="'+esc([p.code,p.name].filter(Boolean).join(' '))+'" style="background:'+esc(p.hex)+'" data-index="'+i+'"></button>'}).join('');
+ $('swatches').querySelectorAll('[data-index]').forEach(function(b){b.onclick=function(){var p=filtered[Number(b.dataset.index)];active.hex=p.hex;compare=false;$('compareBtn').textContent='◉ Lihat asal';zones();colours();draw()}});
+ var info=findColour(active.hex);$('colourCaption').textContent=(info?[info.code,info.name,info.hex].filter(Boolean).join(' · '):active.hex)+(q?' · '+filtered.length+' hasil':'');
+}
+var scheduled=false;
+function draw(){if(scheduled)return;scheduled=true;requestAnimationFrame(function(){scheduled=false;paintCanvas()})}
+function paintCanvas(){
+ if(!current||!sourceImage)return;
+ var c=$('houseCanvas'),ctx=c.getContext('2d',{willReadFrequently:false});ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(sourceImage,0,0,c.width,c.height);
+ if(compare)return;
+ var t=document.createElement('canvas');t.width=c.width;t.height=c.height;var x=t.getContext('2d');
+ current.layers.forEach(function(layer,i){
+  if(!maskImages[i]||!/^#[0-9a-f]{6}$/i.test(layer.hex))return;
+  x.globalCompositeOperation='source-over';x.clearRect(0,0,t.width,t.height);x.fillStyle=layer.hex;x.fillRect(0,0,t.width,t.height);
+  x.globalCompositeOperation='destination-in';x.drawImage(maskImages[i],0,0,t.width,t.height);
+  ctx.globalCompositeOperation='multiply';ctx.globalAlpha=Math.max(0,Math.min(1,Number(layer.opacity==null?.96:layer.opacity)));
+  ctx.drawImage(t,0,0);
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+ });
+}
+init();
+})();
+</script>
+</body>
+</html>
