@@ -42,7 +42,7 @@ async function auth(){
  state.client=c;state.user=u;return {client:c,user:u};
 }
 async function existingFor(key){
- var r=await state.client.from(TABLE).select('id,title,category,is_published,storage_path').eq('owner_id',state.user.id).eq('source_key',key).maybeSingle();
+ var r=await state.client.from(TABLE).select('id,title,category,is_published,storage_path,layers').eq('owner_id',state.user.id).eq('source_key',key).maybeSingle();
  if(r.error)throw r.error;return r.data||null;
 }
 async function startPublish(){
@@ -57,7 +57,7 @@ async function startPublish(){
    '<label for="cvTitle">Nama template</label><input id="cvTitle" type="text" maxlength="160" value="'+esc(ex?ex.title:p.title)+'">'+
    '<label for="cvCategory">Jenis rumah</label><select id="cvCategory"><option value="exterior">Exterior</option><option value="interior">Interior</option></select>'+
    '<h3>Layer yang customer boleh tukar</h3><div id="cvLayerList">'+p.layers.map(function(l,i){
-    return '<div class="cv-row"><input type="checkbox" data-layer="'+i+'" id="cvLayer'+i+'" '+(l.visible?'checked':'')+'><label for="cvLayer'+i+'">'+esc(l.name)+'</label><span class="cv-muted">'+esc(l.code||l.hex)+'</span></div>'
+    return '<div class="cv-row"><input type="checkbox" data-layer="'+i+'" id="cvLayer'+i+'" '+((ex&&Array.isArray(ex.layers)?ex.layers.includes(l.name):l.visible)?'checked':'')+'><label for="cvLayer'+i+'">'+esc(l.name)+'</label><span class="cv-muted">'+esc(l.code||l.hex)+'</span></div>'
    }).join('')+'</div>'+
    '<div class="cv-row"><input type="checkbox" id="cvPublished" checked><label for="cvPublished">Published — customer terus boleh pilih rumah ini</label></div>'+
    '<p class="cv-muted">Buang tanda Published jika mahu simpan sebagai Draft dahulu.</p>'+
