@@ -3534,9 +3534,41 @@ function studioAntsLoop(now){
 }
 requestAnimationFrame(studioAntsLoop);
 
+/* Published customer templates export only the active image and its permitted option layers. */
+window.BinaColourVisualizerBridge={
+ getCloudClient:getCloudClient,
+ currentCloudUser:currentCloudUser,
+ showLogin:function(client){cloudLoginDialog('open',client)},
+ toast:toast,
+ exportCurrent:function(){
+  if(!hasProjectPhoto||!width||!height)throw Error('Upload gambar rumah dahulu.');
+  if(viewSwitching)throw Error('Pertukaran sudut gambar belum selesai.');
+  const data=projectObject();
+  const selected=data.schemes.find(s=>s.id===data.schemeId)||data.schemes[0];
+  if(!selected)throw Error('Option Colour Scheme tidak ditemui.');
+  const ids=new Set(selected.layerIds||[]);
+  const layers=data.areas.filter(a=>ids.has(a.id)).map(a=>{
+   const style=selected.layerStyles?.[a.id]||{};
+   const ref=selected.paletteRefs?.[a.id]||{};
+   const colour=selected.colors?.[a.id]||'#FFFFFF';
+   return {id:a.id,name:a.name,mask:a.mask,hex:colour,code:ref.code||'',
+     productId:a.productId||'',visible:style.visible!==false && a.visible!==false,
+     opacity:style.opacity??a.opacity??0.96};
+  });
+  const colors=[...CATALOG_PALETTE,...customPalette].filter(p=>p&&/^#[0-9a-f]{6}$/i.test(p.hex||''))
+    .map(p=>({code:String(p.code||'').slice(0,40),name:String(p.name||'').slice(0,90),hex:p.hex.toUpperCase()}));
+  return {title:(data.name||'Rumah Bina Paint').slice(0,160),
+    category:data.type==='Interior'?'interior':'exterior',
+    sourceKey:String(data.id||'')+'|'+String(selected.id||'')+'|'+String(data.activeViewId||''),
+    width:data.width,height:data.height,photo:data.photo,
+    layers:layers,palette:colors};
+ }
+};
+
 // Mulakan dengan ruang kosong. Gambar demo dan butangnya tidak digunakan lagi.
 blankProject();requestAnimationFrame(fitView);
 })();
 </script>
+<script src="./customer-admin.js"></script>
 </body>
 </html>
