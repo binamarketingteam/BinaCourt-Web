@@ -627,6 +627,18 @@ function schemeLayerIds(scheme=currentScheme()){
  if(!Array.isArray(scheme.layerIds))scheme.layerIds=areas.map(a=>a.id);
  return scheme.layerIds;
 }
+// Separate photo membership for every Option; shared photo data is retained only while used.
+function schemeViewIds(scheme=currentScheme()){
+ if(!scheme)return [];
+ const valid=new Set(views.map(v=>v.id));
+ if(!Array.isArray(scheme.viewIds))scheme.viewIds=views.map(v=>v.id); // existing projects: keep all original pictures
+ scheme.viewIds=[...new Set(scheme.viewIds.filter(id=>valid.has(id)))];
+ return scheme.viewIds;
+}
+function schemeViews(scheme=currentScheme()){
+ const ids=new Set(schemeViewIds(scheme));
+ return views.filter(v=>ids.has(v.id));
+}
 function schemeAreas(scheme=currentScheme()){
  const ids=new Set(schemeLayerIds(scheme));
  return areas.filter(a=>ids.has(a.id));
@@ -644,7 +656,7 @@ function copyLayerArea(src,newId=makeId(),style=schemeLayerStyle(src)){
 function duplicateSchemeWithLayers(base){
  syncActiveView();
  const number=schemes.length+1;
- const next={id:makeId(),name:'Scheme '+number,buildingInfo:normalizeBuildingInfo(base?.buildingInfo),colors:{},paletteRefs:{},layerStyles:{},layerIds:[]};
+ const next={id:makeId(),name:'Scheme '+number,buildingInfo:normalizeBuildingInfo(base?.buildingInfo),colors:{},paletteRefs:{},layerStyles:{},layerIds:[],viewIds:[...schemeViewIds(base)],a3Frames:currentA3Frames(base).map(f=>({...f}))};
  let newSelected=null;
  for(const src of schemeAreas(base)){
   const style=cloneSchemeLayerStyle(src,base),clone=copyLayerArea(src,makeId(),style);
@@ -1369,16 +1381,21 @@ function addArea(name){
 function refreshSchemes(){
  const trashIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
  $('schemeList').innerHTML=schemes.map(s=>`<div class="scheme-entry"><button type="button" class="scheme-btn ${schemeId===s.id?'current':''}" data-scheme="${escapeText(s.id)}">${escapeText(s.name)}</button><button type="button" class="scheme-delete" data-delete-scheme="${escapeText(s.id)}" title="${schemes.length<=1?'Sekurang-kurangnya satu Scheme diperlukan':'Padam '+escapeText(s.name)}" aria-label="Padam ${escapeText(s.name)}" ${schemes.length<=1?'disabled':''}>${trashIcon}</button></div>`).join('');
- $('schemeList').querySelectorAll('[data-scheme]').forEach(b=>b.addEventListener('click',()=>{
-  if(schemeId===b.dataset.scheme)return;
+ $('schemeList').querySelectorAll('[data-scheme]').forEach(b=>b.addEventListener('click',async()=>{
+  if(viewSwitching||schemeId===b.dataset.scheme)return;
   const oldIndex=schemeAreas().findIndex(a=>a.id===selectedId);
   schemeId=b.dataset.scheme;
+  const nextView=schemeViews()[0];
+  if(nextView&&!schemeViewIds().includes(activeViewId)){
+   await switchView(nextView.id);
+   if(activeViewId!==nextView.id)return;
+  }
   const visible=schemeAreas();selectedId=visible[Math.max(0,oldIndex)]?.id||visible[0]?.id||null;
-  resetMaskHistory();cancelPolygon();invalidateAll();refreshUI();
+  resetMaskHistory();cancelPolygon();invalidateAll();refreshUI();renderViewList();
  }));
  $('schemeList').querySelectorAll('[data-delete-scheme]').forEach(b=>b.addEventListener('click',()=>deleteSchemeById(b.dataset.deleteScheme)));
 }
-function deleteSchemeById(id){
+async function deleteSchemeById(id){
  if(schemes.length<=1){toast('Sekurang-kurangnya satu Scheme mesti dikekalkan.');return;}
  const index=schemes.findIndex(s=>s.id===id);if(index<0)return;
  const label=schemes[index].name;
@@ -1398,7 +1415,9 @@ function deleteSchemeById(id){
  resetMaskHistory();cancelPolygon();
  schemes.forEach((s,i)=>{s.name='Scheme '+(i+1);});
  if(lastProposalSelection?.ids)lastProposalSelection.ids=lastProposalSelection.ids.filter(sid=>sid!==id);
- invalidateAll();refreshUI();setDirty();toast(`${label} dipadam. Scheme lain dinomborkan semula.`);
+ const nextView=schemeViews()[0];
+ if(nextView&&!schemeViewIds().includes(activeViewId))await switchView(nextView.id);
+ invalidateAll();refreshUI();renderViewList();setDirty();toast(`${label} dipadam. Scheme lain dinomborkan semula.`);
 }
 function refreshAreaList(){} // alias kept for readability
 function selectAreaInList(id){
@@ -2418,7 +2437,7 @@ $('paletteFile').onchange=async ev=>{const file=ev.target.files?.[0];if(!file)re
 loadSavedPalette();renderPalette();
 function loadImage(src){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Imej tidak boleh dibuka'));im.src=src})}
 async function usePhotoFile(file){if(!file)return;if(!file.type.startsWith('image/')){toast('Pilih fail gambar JPEG, PNG atau WebP');return;}const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const w=Math.round(im.naturalWidth*scale),h=Math.round(im.naturalHeight*scale);setNewImage(w,h);imageCtx.drawImage(im,0,0,w,h);updateShade();isDemo=false;hasProjectPhoto=true;updateEmptyProjectUI();ensureViews(file.name.replace(/\.[^.]+$/,''));refreshUI();fitView();toast('Gambar dimuatkan: '+w+' × '+h+' px');$('imageInfo').textContent=file.name+' · '+w+' × '+h+' px';}catch(err){toast(err.message)}finally{URL.revokeObjectURL(url)}}
-function setNewImage(w,h){layerStyleClipboard=null;layerClipboard=null;layerPasteBusy=false;updateLayerClipboardControls();a3Layout=null;projectLegacyType='Exterior';lastProposalSelection=null;views=[];activeViewId=null;proposalMeta=makeProposalMeta({preparedBy:'',salesName:'',folderNumber:'',clientLogo:''});width=w;height=h;layoutCanvas();projectId=makeId();areas=[];selectedId=null;schemes=[{id:'s1',name:'Scheme 1',colors:{},layerStyles:{},layerIds:[]}];schemeId='s1';resetMaskHistory();polygon=[];polygonMode=polygonPresetMode;$('resolutionText').textContent=width+' × '+height+' px';setDirty()}
+function setNewImage(w,h){layerStyleClipboard=null;layerClipboard=null;layerPasteBusy=false;updateLayerClipboardControls();a3Layout=null;projectLegacyType='Exterior';lastProposalSelection=null;views=[];activeViewId=null;proposalMeta=makeProposalMeta({preparedBy:'',salesName:'',folderNumber:'',clientLogo:''});width=w;height=h;layoutCanvas();projectId=makeId();areas=[];selectedId=null;schemes=[{id:'s1',name:'Scheme 1',colors:{},layerStyles:{},layerIds:[],viewIds:[]}];schemeId='s1';resetMaskHistory();polygon=[];polygonMode=polygonPresetMode;$('resolutionText').textContent=width+' × '+height+' px';setDirty()}
 $('uploadBtn').onclick=()=>$('photoFile').click();$('photoFile').onchange=ev=>{if(ev.target.files[0])usePhotoFile(ev.target.files[0]);ev.target.value=''};
 // V3.23: non-destructive crop selection. Apply crops active view's photo AND its masks together.
 function openCropModal(){
@@ -2577,6 +2596,7 @@ function ensureViews(firstName){
  if(views.length)return;
  const id=makeId();activeViewId=id;
  views=[{id,name:firstName||'Sudut 1',width,height,photo:imageCanvas.toDataURL('image/jpeg',.9),masks:Object.fromEntries(areas.map(a=>[a.id,a.mask.toDataURL('image/png')]))}];
+ schemes.forEach(s=>{if(!Array.isArray(s.viewIds))s.viewIds=[id];else if(!s.viewIds.length)s.viewIds.push(id);});
  renderViewList();
 }
 function syncActiveView(){
@@ -2585,12 +2605,12 @@ function syncActiveView(){
  v.masks={};for(const a of areas)v.masks[a.id]=a.mask.toDataURL('image/png');
 }
 function renderViewList(){const box=$('viewList');if(!box)return;
- box.innerHTML=views.map((v,i)=>`<div class="view-row ${v.id===activeViewId?'active':''}"><button class="view-switch" title="Buka sudut: ${escapeText(v.name||'Sudut '+(i+1))}" data-switch-view="${escapeText(v.id)}">${i+1}. ${escapeText(v.name||'Sudut '+(i+1))}</button><button type="button" class="view-del" title="Padam gambar" aria-label="Padam gambar ${escapeText(v.name||'Sudut '+(i+1))}" data-delete-view="${escapeText(v.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>`).join('');
+ box.innerHTML=schemeViews().map((v,i)=>`<div class="view-row ${v.id===activeViewId?'active':''}"><button class="view-switch" title="Buka sudut: ${escapeText(v.name||'Sudut '+(i+1))}" data-switch-view="${escapeText(v.id)}">${i+1}. ${escapeText(v.name||'Sudut '+(i+1))}</button><button type="button" class="view-del" title="Padam gambar" aria-label="Padam gambar ${escapeText(v.name||'Sudut '+(i+1))}" data-delete-view="${escapeText(v.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>`).join('');
  box.querySelectorAll('[data-switch-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.switchView));
  box.querySelectorAll('[data-delete-view]').forEach(b=>b.onclick=()=>deleteView(b.dataset.deleteView));
 }
 async function switchView(id){
- if(viewSwitching||id===activeViewId)return;const target=views.find(v=>v.id===id);if(!target)return;
+ if(viewSwitching||id===activeViewId)return;const target=schemeViews().find(v=>v.id===id);if(!target)return;
  viewSwitching=true;const prev=activeViewId;
  try{
   updateLayerClipboardControls();syncActiveView();
@@ -2606,30 +2626,34 @@ async function switchView(id){
 }
 async function addViewFromFile(file){
  if(!file||!file.type.startsWith('image/')){toast('Pilih fail gambar');return;}
- if(views.length>=12){toast('Maksimum 12 sudut untuk satu projek.');return;}
+ if(schemeViews().length>=12){toast('Maksimum 12 sudut untuk satu Option.');return;}
  const url=URL.createObjectURL(file);
  try{const img=await loadImage(url);const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.round(img.naturalWidth*scale),h=Math.round(img.naturalHeight*scale);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);syncActiveView();
-  const id=makeId();views.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,65)||'Sudut '+(views.length+1),width:w,height:h,photo:c.toDataURL('image/jpeg',.9),masks:{}});setDirty();await switchView(id);toast('Sudut baharu ditambah. Mask dinding bagi gambar ini secara berasingan.');
+  schemes.forEach(s=>schemeViewIds(s));
+  const id=makeId();views.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,65)||'Sudut '+(schemeViews().length+1),width:w,height:h,photo:c.toDataURL('image/jpeg',.9),masks:{}});schemeViewIds().push(id);setDirty();await switchView(id);toast('Gambar ditambah kepada '+currentScheme().name+' sahaja. Option lain kekal.');
  }catch(e){toast('Gagal tambah sudut: '+e.message)}finally{URL.revokeObjectURL(url);}
 }
 async function deleteView(id){
  if(viewSwitching||historyBusy||layerPasteBusy)return toast('Tunggu operasi semasa selesai dahulu.');
- const idx=views.findIndex(v=>v.id===id);if(idx<0)return;
- const name=views[idx].name||'Sudut '+(idx+1);
- if(views.length===1){
-  if(!confirm('Padam gambar terakhir "'+name+'"? Ruang kerja projek semasa (termasuk semua layer dan skema warna) akan dikosongkan. Fail projek yang telah disimpan tidak dipadam. Teruskan?'))return;
-  blankProject();toast('Gambar terakhir dipadam. Muat naik gambar baharu untuk bermula.');return;
- }
- if(!confirm('Padam gambar "'+name+'" daripada projek? Mask dan tetapan khusus gambar ini akan turut dipadam. Gambar lain tidak terjejas.'))return;
+ const scheme=currentScheme(),shown=schemeViews(scheme),view=shown.find(v=>v.id===id);
+ if(!view)return;
+ if(shown.length<=1){toast('Setiap Option mesti mempunyai sekurang-kurangnya satu gambar. Tambah gambar baharu dahulu jika mahu menggantikannya.');return;}
+ const name=view.name||'Gambar',next=shown.find(v=>v.id!==id);
+ if(!confirm('Buang gambar "'+name+'" daripada '+scheme.name+' sahaja? Gambar dalam Option lain akan kekal.'))return;
  if(id===activeViewId){
-  const next=views[idx+1]||views[idx-1];
   await switchView(next.id);
   if(activeViewId!==next.id)return;
  }
- views=views.filter(v=>v.id!==id);
- if(Array.isArray(a3Layout?.frames))a3Layout.frames=a3Layout.frames.filter(f=>f.viewId!==id);
- a3SchemeImages.delete(id);
- setDirty();renderViewList();refreshUI();toast('Gambar dipadam.');
+ schemes.forEach(s=>schemeViewIds(s)); // freeze legacy memberships before removing this image
+ scheme.viewIds=scheme.viewIds.filter(v=>v!==id);
+ scheme.a3Frames=Array.isArray(scheme.a3Frames)?scheme.a3Frames.filter(f=>f.viewId!==id):null;
+ const referenced=schemes.some(s=>schemeViewIds(s).includes(id));
+ if(!referenced){
+  views=views.filter(v=>v.id!==id);
+  if(Array.isArray(a3Layout?.frames))a3Layout.frames=a3Layout.frames.filter(f=>f.viewId!==id);
+  a3SchemeImages.delete(id);
+ }
+ setDirty();renderViewList();refreshUI();toast('Gambar dibuang daripada '+scheme.name+'. Option lain tidak berubah.');
 }
 $('addViewBtn').onclick=()=>{if(!hasProjectPhoto)return toast('Upload gambar pertama dahulu.');$('extraViewFile').click();};
 $('extraViewFile').onchange=async ev=>{const f=ev.target.files?.[0];if(f)await addViewFromFile(f);ev.target.value='';};
@@ -2656,9 +2680,10 @@ function a3PresetFrames(ids,style='feature'){
  ids.forEach((id,i)=>{const col=i%cols,row=Math.floor(i/cols);put(id,col/cols+(col?gap/2:0),row/rows+(row?gap/2:0),1/cols-(col?gap/2:0)-(col<cols-1?gap/2:0),1/rows-(row?gap/2:0)-(row<rows-1?gap/2:0));});
  return frames;
 }
-function currentA3Frames(){
- const ids=new Set(views.map(v=>v.id));const saved=a3Layout?.frames;
- if(!Array.isArray(saved))return a3PresetFrames(views.map(v=>v.id));
+function currentA3Frames(scheme=currentScheme()){
+ const selection=schemeViews(scheme).map(v=>v.id),ids=new Set(selection);
+ const saved=Array.isArray(scheme?.a3Frames)?scheme.a3Frames:a3Layout?.frames;
+ if(!Array.isArray(saved)||saved.some(f=>!ids.has(f.viewId)))return a3PresetFrames(selection);
  return saved.filter(f=>ids.has(f.viewId)).map(normalizeA3Frame);
 }
 function a3Chosen(){return a3Working?.frames.find(f=>f.viewId===a3Selected)||null;}
@@ -2671,10 +2696,10 @@ function a3DesignerOpen(){
  a3SchemeImages.clear();$('a3Designer').hidden=false;drawA3Designer();
  // Use the selected Scheme's coloured previews; the saved layout itself is shared by every Scheme.
  const token=++a3LoadToken;const active=currentScheme();
- (async()=>{for(const v of views){try{const result=await renderViewForScheme(v,active);if(token!==a3LoadToken||$('a3Designer').hidden)return;a3SchemeImages.set(v.id,result.photo);drawA3Designer();}catch(e){/* Original photo remains visible if this preview fails. */}}})();
+ (async()=>{for(const v of schemeViews(active)){try{const result=await renderViewForScheme(v,active);if(token!==a3LoadToken||$('a3Designer').hidden)return;a3SchemeImages.set(v.id,result.photo);drawA3Designer();}catch(e){/* Original photo remains visible if this preview fails. */}}})();
 }
 function a3DesignerClose(){++a3LoadToken;$('a3Designer').hidden=true;a3Drag=null;a3CropMode=false;}
-function a3Commit(){a3Layout={version:1,frames:a3Working.frames.map(f=>normalizeA3Frame(f))};setDirty();a3DesignerClose();toast('Layout A3 disimpan untuk semua Scheme. Tekan Simpan Lokal / Fail Projek untuk backup.');}
+function a3Commit(){currentScheme().a3Frames=a3Working.frames.map(f=>normalizeA3Frame(f));setDirty();a3DesignerClose();toast('Layout A3 disimpan untuk '+currentScheme().name+' sahaja. Tekan Simpan Lokal / Fail Projek untuk backup.');}
 function a3TileHtml(f){
  const index=views.findIndex(v=>v.id===f.viewId),selected=a3Selected===f.viewId;
  return `<div class="a3d-frame ${selected?'selected':''} ${selected&&a3CropMode?'crop-active':''}" data-a3-frame="${escapeText(f.viewId)}" style="left:${f.x*100}%;top:${f.y*100}%;width:${f.w*100}%;height:${f.h*100}%;"><div class="a3d-frame-clip"><img draggable="false" src="${a3FramePhoto(f.viewId)}" style="transform:translate(${f.ox*100}%,${f.oy*100}%) scale(${f.zoom})"/></div><span class="a3d-frame-label">${index+1}. ${escapeText(views[index]?.name||'Gambar')}</span>${['nw','ne','sw','se'].map(x=>`<span class="a3d-handle" data-handle="${x}"></span>`).join('')}</div>`;
@@ -2683,7 +2708,7 @@ function drawA3Designer(){
  if($('a3Designer').hidden||!a3Working)return;
  const stage=$('a3dStage');stage.innerHTML=a3Working.frames.map(a3TileHtml).join('');
  const used=new Set(a3Working.frames.map(f=>f.viewId));
- $('a3dImageList').innerHTML=views.map((v,i)=>`<div class="a3d-image-row"><img src="${v.photo}"/><span title="${escapeText(v.name)}">${i+1}. ${escapeText(v.name)}</span><button type="button" class="btn" data-a3-choose="${escapeText(v.id)}">${used.has(v.id)?'Pilih':'＋ Tambah'}</button></div>`).join('');
+ $('a3dImageList').innerHTML=schemeViews().map((v,i)=>`<div class="a3d-image-row"><img src="${v.photo}"/><span title="${escapeText(v.name)}">${i+1}. ${escapeText(v.name)}</span><button type="button" class="btn" data-a3-choose="${escapeText(v.id)}">${used.has(v.id)?'Pilih':'＋ Tambah'}</button></div>`).join('');
  const f=a3Chosen();$('a3dProperties').hidden=!f;$('a3dNoSelection').hidden=!!f;
  if(f){$('a3dSelectedName').textContent=views.find(v=>v.id===f.viewId)?.name||'Gambar';$('a3dWidth').value=(f.w*100).toFixed(1);$('a3dHeight').value=(f.h*100).toFixed(1);$('a3dPhotoZoom').value=Math.round(f.zoom*100);$('a3dZoomLabel').textContent=Math.round(f.zoom*100)+'%';$('a3dCropMode').classList.toggle('active',a3CropMode);$('a3dCropMode').textContent=a3CropMode?'✓ Selesai Crop':'✥ Crop / Laras Dalam';}
 }
@@ -2738,13 +2763,13 @@ $('a3dFitCrop').onclick=()=>{const f=a3Chosen();if(!f)return;f.zoom=1;f.ox=0;f.o
 $('a3dToFront').onclick=()=>{const idx=a3Working.frames.findIndex(f=>f.viewId===a3Selected);if(idx<0)return;a3Working.frames.push(a3Working.frames.splice(idx,1)[0]);drawA3Designer();};
 $('a3dRemove').onclick=()=>{a3Working.frames=a3Working.frames.filter(f=>f.viewId!==a3Selected);a3Selected=a3Working.frames[0]?.viewId||null;a3CropMode=false;drawA3Designer();};
 $('a3dStage').addEventListener('keydown',ev=>{const f=a3Chosen();if(!f||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key))return;ev.preventDefault();const d=ev.shiftKey?.01:.002;f.x=clampA3(f.x+(ev.key==='ArrowLeft'?-d:ev.key==='ArrowRight'?d:0),0,1-f.w);f.y=clampA3(f.y+(ev.key==='ArrowUp'?-d:ev.key==='ArrowDown'?d:0),0,1-f.h);drawA3Designer();});
-$('a3dReset').onclick=()=>{if(confirm('Reset susunan gambar A3?')){a3Working.frames=a3PresetFrames(views.map(v=>v.id),'feature');a3SetSelected(a3Working.frames[0]?.viewId||null);}};
-document.querySelectorAll('[data-a3-preset]').forEach(b=>b.onclick=()=>{a3Working.frames=a3PresetFrames(views.map(v=>v.id),b.dataset.a3Preset);a3SetSelected(a3Working.frames[0]?.viewId||null);});
+$('a3dReset').onclick=()=>{if(confirm('Reset susunan gambar A3?')){a3Working.frames=a3PresetFrames(schemeViews().map(v=>v.id),'feature');a3SetSelected(a3Working.frames[0]?.viewId||null);}};
+document.querySelectorAll('[data-a3-preset]').forEach(b=>b.onclick=()=>{a3Working.frames=a3PresetFrames(schemeViews().map(v=>v.id),b.dataset.a3Preset);a3SetSelected(a3Working.frames[0]?.viewId||null);});
 $('a3dCancel').onclick=a3DesignerClose;$('a3dSave').onclick=a3Commit;
 $('a3Designer').addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();a3DesignerClose();}});
 $('layoutDesignerBtn').onclick=a3DesignerOpen;
-function renderA3FreeFrames(photos){
- const frames=currentA3Frames();const items=frames.map(f=>{const src=photos.get(f.viewId);if(!src)return'';return `<div class="a3-free-frame" style="left:${f.x*100}%;top:${f.y*100}%;width:${f.w*100}%;height:${f.h*100}%"><img src="${src}" style="transform:translate(${f.ox*100}%,${f.oy*100}%) scale(${f.zoom})"/></div>`;}).join('');
+function renderA3FreeFrames(photos,scheme=currentScheme()){
+ const frames=currentA3Frames(scheme);const items=frames.map(f=>{const src=photos.get(f.viewId);if(!src)return'';return `<div class="a3-free-frame" style="left:${f.x*100}%;top:${f.y*100}%;width:${f.w*100}%;height:${f.h*100}%"><img src="${src}" style="transform:translate(${f.ox*100}%,${f.oy*100}%) scale(${f.zoom})"/></div>`;}).join('');
  return `<div class="a3-free-stage">${items}</div>`;
 }
 // ---- A3 landscape client proposal ----
@@ -2786,7 +2811,7 @@ function pdfProposalRight(number,scheme){
 function proposalOptions(){
  if(!hasProjectPhoto){toast('Upload gambar dahulu.');return;}
  ensureViews();syncStudioProjectBar();
- const list=views.map((v,i)=>`<span style="font-size:12px;display:inline-block;padding:4px 8px;background:#f1f5f7;border-radius:6px;margin:3px">${i+1}. ${escapeText(v.name)}</span>`).join('');
+ const list=schemes.map(s=>`<div style="margin:5px 0"><b>${escapeText(s.name)} (${schemeViews(s).length} gambar)</b>: ${schemeViews(s).map((v,i)=>`<span style="font-size:12px;display:inline-block;padding:4px 8px;background:#f1f5f7;border-radius:6px;margin:3px">${i+1}. ${escapeText(v.name)}</span>`).join('')}</div>`).join('');
  openModal(`<div class="modal-head"><h2>Export Colour Scheme Proposal · A3</h2><button class="btn" data-close>✕ Tutup</button></div>
  <p>Maklumat Project, Nama Sale dan No. Rujukan diambil terus dari bahagian atas Colour Scheme Studio. Disediakan Oleh ditetapkan kepada <b>FAEZI</b>.</p>
  <div class="proposal-grid"><div class="field"><label>Project</label><strong>${escapeText($('projectName').value)}</strong></div>
@@ -2796,7 +2821,7 @@ function proposalOptions(){
  <div class="field" style="grid-column:1/-1"><label>Rujukan Dokumen</label><strong style="color:#163a56;overflow-wrap:anywhere">${escapeText(proposalMeta.documentRef)}</strong></div></div>
  <div class="field"><label>Cadangan untuk dimasukkan</label><div class="proposal-schemes" id="pdfSchemeSelection">${schemes.map(s=>`<label><input type="checkbox" value="${escapeText(s.id)}" checked/> ${escapeText(s.name)}</label>`).join('')}</div></div>
  <div class="field"><label>Building / Area Information</label><p class="tiny" style="margin:0 0 6px">Optional · Tetapkan nama bangunan, blok, tingkat, fasad atau kawasan bagi setiap Scheme. Tajuk Project kekal sama.</p><div id="pdfBuildingInfo">${buildingInfoFields()}</div></div>
- <div class="field"><label>Gambar / Sudut (${views.length})</label><div>${list}</div></div>
+ <div class="field"><label>Gambar / Sudut mengikut Option</label><div>${list}</div></div>
  <button class="btn primary block" id="buildProposalA3" style="margin-top:12px">⬇ Export Proposal A3 (PDF)</button><div id="pdfProgress" class="tiny" style="margin-top:8px"></div>`);
  bindBuildingInfoFields();
 }
@@ -2907,7 +2932,7 @@ function coverHtml(name,meta,cover){
  return `<section class="page reference-static-cover"><img class="reference-static-cover-image" src="${asset}" alt="Bina Paint Colour Scheme Proposal"/><div class="reference-static-cover-project">${escapeText((name||'PROJEK BAHARU').toUpperCase())}</div></section>`;
 }
 function legendTitle(c){const code=String(c.code||'').trim();const rawName=String(c.name||'').trim();const name=rawName&&rawName.toUpperCase()!=='CUSTOM COLOUR'?rawName:'';if(code&&name)return `${code} ${name}`.toUpperCase();if(code)return code.toUpperCase();if(name)return name.toUpperCase();return /^#[0-9A-F]{6}$/i.test(c.hex||'')?'HEX '+String(c.hex).toUpperCase():'';}
-function pageMontage(photos){if(views.length){const map=new Map(views.map((v,i)=>[v.id,photos[i]]));return renderA3FreeFrames(map);}const n=photos.length;
+function pageMontage(photos,scheme){const selectedViews=schemeViews(scheme);if(selectedViews.length){const map=new Map(selectedViews.map((v,i)=>[v.id,photos[i]]));return renderA3FreeFrames(map,scheme);}const n=photos.length;
  if(n===1)return `<div class="montage solo"><img src="${photos[0]}"/></div>`;
  if(n<=3)return `<div class="montage simple" style="grid-template-columns:repeat(${n},1fr)">${photos.map(src=>`<img src="${src}"/>`).join('')}</div>`;
  if(n===8)return `<div class="montage split-montage"><div class="montage-row" style="grid-template-columns:repeat(3,1fr)">${photos.slice(0,3).map(src=>`<img src="${src}"/>`).join('')}</div><div class="montage-row" style="grid-template-columns:repeat(5,1fr)">${photos.slice(3).map(src=>`<img src="${src}"/>`).join('')}</div></div>`;
@@ -2944,7 +2969,7 @@ function proposalSchemePage(name,meta,number,photos,legend,scheme){
  const continuation=legend.groups.length>3||legend.groups.some(g=>g.entries.length>5);
  const swatchLayout=specSwatchLayout(showGroups,continuation);
   const spec=showGroups.length?showGroups.map((g,i)=>productLegendCard(g,swatchLayout.groups[i])).join(''):'<div class="no-colors">Tiada warna produk untuk disenaraikan.</div>';
- return `<section class="page proposal-page"><header class="pdf-header"><div class="pdf-brand"><img src="${DEFAULT_PROPOSAL_LOGO}"/></div><div class="pdf-project">${escapeText(name.toUpperCase())}</div>${pdfProposalRight(number,scheme)}<img class="proposal-accent-logo" src="${PROPOSAL_ACCENT_LOGO}" alt="Accent Logo"/></header><div class="proposal-photos">${pageMontage(photos)}</div><footer class="pdf-footer"><div class="legend spec-legend"><div class="spec-groups ${showGroups.length===1?'is-single':''}" style="--spec-swatch-size:${swatchLayout.size}mm">${spec}</div>${continuation?'<div class="spec-continued">Senarai warna lengkap pada halaman sambungan</div>':''}</div><div class="approval"><div class="approval-heading">DISAHKAN OLEH</div><div class="approval-sign-area"><div class="approval-sign-line"></div><span class="approval-sign-label">Tandatangan / Cop</span></div><div class="approval-date-row"><span>Tarikh</span><span class="approval-date-line"></span></div></div></footer><div class="pdf-bottom"><span>The color shown is not at 100%. Colour shown are printing approximations as modern printing techniques allow. Please refer to color card or applied sample.</span><span>${escapeText(meta.documentRef||'')}</span></div></section>`;
+ return `<section class="page proposal-page"><header class="pdf-header"><div class="pdf-brand"><img src="${DEFAULT_PROPOSAL_LOGO}"/></div><div class="pdf-project">${escapeText(name.toUpperCase())}</div>${pdfProposalRight(number,scheme)}<img class="proposal-accent-logo" src="${PROPOSAL_ACCENT_LOGO}" alt="Accent Logo"/></header><div class="proposal-photos">${pageMontage(photos,scheme)}</div><footer class="pdf-footer"><div class="legend spec-legend"><div class="spec-groups ${showGroups.length===1?'is-single':''}" style="--spec-swatch-size:${swatchLayout.size}mm">${spec}</div>${continuation?'<div class="spec-continued">Senarai warna lengkap pada halaman sambungan</div>':''}</div><div class="approval"><div class="approval-heading">DISAHKAN OLEH</div><div class="approval-sign-area"><div class="approval-sign-line"></div><span class="approval-sign-label">Tandatangan / Cop</span></div><div class="approval-date-row"><span>Tarikh</span><span class="approval-date-line"></span></div></div></footer><div class="pdf-bottom"><span>The color shown is not at 100%. Colour shown are printing approximations as modern printing techniques allow. Please refer to color card or applied sample.</span><span>${escapeText(meta.documentRef||'')}</span></div></section>`;
 }
 function colorAppendices(name,meta,num,legend,scheme){
  const needsAppendix=legend.groups.length>3||legend.groups.some(g=>g.entries.length>5);
@@ -2975,7 +3000,8 @@ async function buildA3Html(name,meta,ids,onProgress,autoPrint=true){
  for(let s=0;s<ids.length;s++){
   const scheme=schemes.find(x=>x.id===ids[s]);if(!scheme)continue;
   const pictures=[],usageByArea={};
-  for(let i=0;i<views.length;i++){onProgress?.(`Menjana ${scheme.name}: gambar ${i+1}/${views.length}`);const img=await renderViewForScheme(views[i],scheme);pictures.push(img.photo);for(const [aid,val] of Object.entries(img.usageByArea||{}))usageByArea[aid]=(usageByArea[aid]||0)+val;}
+  const selectedViews=schemeViews(scheme);
+  for(let i=0;i<selectedViews.length;i++){onProgress?.(`Menjana ${scheme.name}: gambar ${i+1}/${selectedViews.length}`);const img=await renderViewForScheme(selectedViews[i],scheme);pictures.push(img.photo);for(const [aid,val] of Object.entries(img.usageByArea||{}))usageByArea[aid]=(usageByArea[aid]||0)+val;}
   if(!coverPhoto)coverPhoto=pictures[0];
   const legend=proposalLegend(scheme,usageByArea);sections.push(proposalSchemePage(name,meta,s+1,pictures,legend,scheme));sections.push(...colorAppendices(name,meta,s+1,legend,scheme));
  }
@@ -3070,7 +3096,7 @@ async function buildA3Html(name,meta,ids,onProgress,autoPrint=true){
  ${autoPrint?`<script>window.addEventListener('load',async function(){await Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;})));await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1800))]);setTimeout(()=>window.print(),450);});<\/script>`:''}</body></html>`;
 }
 
-function projectObject(){syncActiveView();return{app:'Bina Colour Scheme Studio',version:1,id:projectId,name:$('projectName').value||'Projek Baharu',type:projectLegacyType,updatedAt:new Date().toISOString(),width,height,photo:imageCanvas.toDataURL('image/jpeg',.9),areas:areas.map(a=>({id:a.id,name:a.name,opacity:schemeAreaOpacity(a),visible:schemeAreaVisible(a),locked:!!a.locked,category:categoryOf(a),productId:a.productId||'',material:normalMaterial(schemeLayerStyle(a).material),mask:a.mask.toDataURL('image/png')})),schemes:schemes.map(s=>({id:s.id,name:s.name,buildingInfo:normalizeBuildingInfo(s.buildingInfo),layerIds:[...schemeLayerIds(s)],colors:{...s.colors},paletteRefs:{...(s.paletteRefs||{})},layerStyles:Object.fromEntries(schemeAreas(s).map(a=>[a.id,cloneSchemeLayerStyle(a,s)]))})),schemeId,productCatalog:paintProducts.map(p=>({...p})),productCategories:PAINT_CATEGORIES.map(c=>({...c})),palette:customPalette.map(p=>({...p})),views:views.map(v=>({...v,masks:{...v.masks}})),activeViewId,proposalMeta:currentProposalMeta(),a3Layout:a3Layout?{version:1,frames:a3Layout.frames.map(f=>({...f}))}:null};}
+function projectObject(){syncActiveView();return{app:'Bina Colour Scheme Studio',version:1,id:projectId,name:$('projectName').value||'Projek Baharu',type:projectLegacyType,updatedAt:new Date().toISOString(),width,height,photo:imageCanvas.toDataURL('image/jpeg',.9),areas:areas.map(a=>({id:a.id,name:a.name,opacity:schemeAreaOpacity(a),visible:schemeAreaVisible(a),locked:!!a.locked,category:categoryOf(a),productId:a.productId||'',material:normalMaterial(schemeLayerStyle(a).material),mask:a.mask.toDataURL('image/png')})),schemes:schemes.map(s=>({id:s.id,name:s.name,buildingInfo:normalizeBuildingInfo(s.buildingInfo),layerIds:[...schemeLayerIds(s)],viewIds:[...schemeViewIds(s)],a3Frames:Array.isArray(s.a3Frames)?s.a3Frames.map(f=>({...f})):null,colors:{...s.colors},paletteRefs:{...(s.paletteRefs||{})},layerStyles:Object.fromEntries(schemeAreas(s).map(a=>[a.id,cloneSchemeLayerStyle(a,s)]))})),schemeId,productCatalog:paintProducts.map(p=>({...p})),productCategories:PAINT_CATEGORIES.map(c=>({...c})),palette:customPalette.map(p=>({...p})),views:views.map(v=>({...v,masks:{...v.masks}})),activeViewId,proposalMeta:currentProposalMeta(),a3Layout:a3Layout?{version:1,frames:a3Layout.frames.map(f=>({...f}))}:null};}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function fileName(){return($('projectName').value||'colour-scheme').replace(/[^a-zA-Z0-9_\- ]/g,'').trim().replace(/\s+/g,'_').slice(0,55)||'colour-scheme'}
 $('fileSaveBtn').onclick=()=>{if(!hasProjectPhoto)return toast('Upload gambar dahulu sebelum simpan projek.');try{const data=JSON.stringify(projectObject());downloadBlob(new Blob([data],{type:'application/json'}),fileName()+'.bcsproj');toast('Fail projek dieksport. Boleh disimpan dalam Google Drive untuk staf.');}catch(err){toast('Gagal eksport: '+err.message)}};
@@ -3087,7 +3113,7 @@ async function localDelete(id){const store=await dbStore('projects','readwrite')
 // Hanya salinan default yang tidak diubah dibuang, agar warna yang diedit tidak hilang.
 function normalizeProjectSchemes(source, chosenId){
  const incoming=Array.isArray(source)&&source.length?source:[{id:'s1',name:'Scheme 1',colors:{}}];
- const safe=incoming.map((v,i)=>({id:String(v?.id||makeId()),name:String(v?.name||`Scheme ${i+1}`),buildingInfo:normalizeBuildingInfo(v?.buildingInfo),layerIds:Array.isArray(v?.layerIds)?[...v.layerIds]:null,colors:{...(v?.colors||{})},paletteRefs:{...(v?.paletteRefs||{})},layerStyles:Object.fromEntries(Object.entries(v?.layerStyles||{}).map(([id,style])=>[id,{...(style||{}),...(style?.material?{material:normalMaterial(style.material)}:{})}]))}));
+ const safe=incoming.map((v,i)=>({id:String(v?.id||makeId()),name:String(v?.name||`Scheme ${i+1}`),buildingInfo:normalizeBuildingInfo(v?.buildingInfo),layerIds:Array.isArray(v?.layerIds)?[...v.layerIds]:null,viewIds:Array.isArray(v?.viewIds)?[...v.viewIds]:null,a3Frames:Array.isArray(v?.a3Frames)?v.a3Frames.map(normalizeA3Frame):null,colors:{...(v?.colors||{})},paletteRefs:{...(v?.paletteRefs||{})},layerStyles:Object.fromEntries(Object.entries(v?.layerStyles||{}).map(([id,style])=>[id,{...(style||{}),...(style?.material?{material:normalMaterial(style.material)}:{})}]))}));
  const colorsEqual=(a,b)=>{
   const ka=Object.keys(a||{}).sort(),kb=Object.keys(b||{}).sort();
   return ka.length===kb.length && ka.every((k,i)=>k===kb[i] && String(a[k]).toUpperCase()===String(b[k]).toUpperCase());
@@ -3111,6 +3137,7 @@ async function loadProject(data){if(!data||data.app!=='Bina Colour Scheme Studio
  views=Array.isArray(data.views)&&data.views.length?data.views.map(v=>({...v,masks:{...(v.masks||{})}})):[];
  activeViewId=data.activeViewId&&views.some(v=>v.id===data.activeViewId)?data.activeViewId:(views[0]?.id||null);
  if(!views.length)ensureViews('Sudut 1');
+ schemes.forEach(s=>schemeViewIds(s));
  const migratedLayers=migrateIndependentSchemeLayers();
  selectedId=schemeAreas()[0]?.id||null;
  a3Layout=Array.isArray(data.a3Layout?.frames)?{version:1,frames:data.a3Layout.frames.map(normalizeA3Frame)}:null;
