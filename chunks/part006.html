@@ -882,6 +882,30 @@ function updateTextFormatToolbar(){
   if($("textSizeUp")) $("textSizeUp").disabled=!!item.locked || size>=120;
 }
 
+// Duplicate a text annotation without linking its content or formatting to the original.
+function duplicateTextAnnotation(id){
+  const original=textAnnotationById(id);
+  if(!original || original.locked) return;
+  closeTextInlineEditor(false);
+  const offset=Math.max(.35,(Number(original.fontSize)||.72)*.55);
+  const copy=normalizeTextAnnotation({
+    ...original,
+    id:state.nextTextId++,
+    x:original.x+offset,
+    y:original.y+offset,
+    locked:false
+  },state.textAnnotations.length);
+  state.textAnnotations.push(copy);
+  selectedTextId=copy.id;
+  selectedImageId=null;
+  selectedMeasurementId=null;
+  clearCourtSelection();
+  render();
+  commitHistory();
+}
+
+$("textDuplicate")?.addEventListener("click",()=>duplicateTextAnnotation(selectedTextId));
+
 function deleteTextAnnotation(id){
   const item=textAnnotationById(id); if(!item || item.locked) return;
   state.textAnnotations=state.textAnnotations.filter(t=>t.id!==id);
