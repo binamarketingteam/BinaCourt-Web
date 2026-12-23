@@ -3592,10 +3592,42 @@ window.BinaColourVisualizerBridge={
  }
 };
 
+/* Export bridge: keeps PhotoCraft integration separate from editor state and UI. */
+window.BinaColourPhotoCraftBridge={
+ currentProject:()=>hasProjectPhoto?projectObject():null,
+ localProjects:()=>localList(),
+ renderMaterial:(photo,shade,mask,color,material,w,h)=>
+  renderMaterialLayer(photo,shade,mask,color,material,w,h),
+ cloudProjects:async()=>{
+  let client;
+  try{client=await getCloudClient();}
+  catch(err){console.warn('Cloud library unavailable for ZIP:',err);return {signedIn:false,projects:[]};}
+  const user=await currentCloudUser(client);
+  if(!user)return {signedIn:false,projects:[]};
+  const rows=[];
+  for(let start=0;start<2000;start+=100){
+   const {data,error}=await client.from(cloudProjectTable)
+    .select('project_id,storage_path').eq('user_id',user.id)
+    .order('updated_at',{ascending:false}).range(start,start+99);
+   if(error)throw new Error('Senarai Save Web: '+error.message);
+   rows.push(...(data||[]));
+   if(!data||data.length<100)break;
+  }
+  const projects=[];
+  for(const item of rows){
+   const {data,error}=await client.storage.from(cloudProjectBucket).download(item.storage_path);
+   if(error)throw new Error('Download Save Web '+item.project_id+': '+error.message);
+   const project=JSON.parse(await data.text());
+   projects.push(project);
+  }
+  return {signedIn:true,projects};
+ }
+};
 // Mulakan dengan ruang kosong. Gambar demo dan butangnya tidak digunakan lagi.
 blankProject();requestAnimationFrame(fitView);
 })();
 </script>
+<script src="./photocraft-export.js"></script>
 <script src="./customer-admin.js"></script>
 </body>
 </html>
