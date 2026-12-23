@@ -68,6 +68,8 @@ jobs:
           # Separate Bina Paint Colour Scheme Studio; leaves BinaCourt unchanged.
           mkdir -p _site/colour-studio
           cp colour-studio/index.html _site/colour-studio/index.html
+          # Browser PSD / PhotoCraft export script must ship with the studio HTML.
+          cp colour-studio/photocraft-export.js _site/colour-studio/photocraft-export.js
           # Customer Visualizer publishing panel and public mobile experience.
           cp colour-studio/customer-admin.js _site/colour-studio/customer-admin.js
           cp colour-studio/customer-admin.css _site/colour-studio/customer-admin.css
