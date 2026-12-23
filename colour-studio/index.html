@@ -309,8 +309,8 @@
  </div>
  <input id="texturePackFile" type="file" accept=".json,application/json" hidden/>
  <input id="textureSwatchFile" type="file" accept="image/png,image/jpeg,image/webp" hidden/>
- <div class="field"><div class="line"><label for="textureScale">Texture Scale</label><output id="textureScaleVal">100%</output></div><input id="textureScale" type="range" min="25" max="350" step="5" value="100"/></div>
- <div class="field"><div class="line"><label for="textureStrength">Texture Strength</label><output id="textureStrengthVal">100%</output></div><input id="textureStrength" type="range" min="0" max="100" step="5" value="100"/></div>
+ <div class="field"><div class="line"><label for="textureScale">Saiz Butiran · Micrograin</label><output id="textureScaleVal">20% · Halus</output></div><input id="textureScale" type="range" min="5" max="150" step="5" value="20" title="Double-click untuk reset kepada grain halus 20%"/></div>
+ <div class="texture-actions" id="textureGrainPresets" style="margin:6px 0 9px"><button class="btn" type="button" data-grain="10">Extra Halus</button><button class="btn" type="button" data-grain="20">Halus</button><button class="btn" type="button" data-grain="40">Kasar</button></div><div class="tiny" style="line-height:1.4;margin-top:-4px">Gaya spray granite: butiran rapat dan kecil, bukan tompok batu bersaiz besar. Skala 20% menjadi default.</div><div class="field"><div class="line"><label for="textureStrength">Texture Strength</label><output id="textureStrengthVal">100%</output></div><input id="textureStrength" type="range" min="0" max="100" step="5" value="100"/></div>
  <div class="field"><div class="line"><label for="textureBrightness">Texture Brightness</label><output id="textureBrightnessVal">0%</output></div><input id="textureBrightness" type="range" min="-100" max="100" step="5" value="0"/></div>
  <div class="field"><div class="line"><label for="textureShadow">Preserve Original Shadow</label><output id="textureShadowVal">60%</output></div><input id="textureShadow" type="range" min="0" max="100" step="5" value="60"/></div>
  <div class="tiny" style="line-height:1.4">Temperature &amp; Tint di bawah juga berfungsi untuk Texture Finish. Warna pada skrin hanyalah simulasi; sahkan dengan sample board fizikal.</div>
@@ -767,12 +767,12 @@ function migrateIndependentSchemeLayers(){
  for(const view of views)for(const id of Object.keys(view.masks||{}))if(!reserved.has(id))delete view.masks[id];
  return copied;
 }
-const MATERIAL_DEFAULTS=Object.freeze({mode:'flat',texture:80,cleanup:45,highlight:60,shadowDetail:0,colorTone:0,temperature:0,tint:0,surfaceFinish:'solid',texturePresetId:'',textureScale:100,textureStrength:100,textureBrightness:0,textureShadow:60});
+const MATERIAL_DEFAULTS=Object.freeze({mode:'flat',texture:80,cleanup:45,highlight:60,shadowDetail:0,colorTone:0,temperature:0,tint:0,surfaceFinish:'solid',texturePresetId:'',textureScale:20,textureScaleVersion:2,textureStrength:100,textureBrightness:0,textureShadow:60});
 function normalMaterial(raw){
  const src=raw||{};
  const clamp=(value,defaultValue)=>Number.isFinite(Number(value))?Math.max(0,Math.min(100,Math.round(Number(value)))):defaultValue;
  const signed=value=>Number.isFinite(Number(value))?Math.max(-100,Math.min(100,Math.round(Number(value)))):0;
- return {mode:['flat','texture','metallic'].includes(src.mode)?src.mode:'flat',texture:clamp(src.texture,80),cleanup:clamp(src.cleanup,45),highlight:clamp(src.highlight,60),shadowDetail:clamp(src.shadowDetail,0),colorTone:signed(src.colorTone),temperature:signed(src.temperature),tint:signed(src.tint),surfaceFinish:src.surfaceFinish==='texture'?'texture':'solid',texturePresetId:String(src.texturePresetId||'').slice(0,100),textureScale:Number.isFinite(Number(src.textureScale))?Math.max(25,Math.min(350,Math.round(Number(src.textureScale)/5)*5)):100,textureStrength:clamp(src.textureStrength,100),textureBrightness:signed(src.textureBrightness),textureShadow:clamp(src.textureShadow,60)};
+ return {mode:['flat','texture','metallic'].includes(src.mode)?src.mode:'flat',texture:clamp(src.texture,80),cleanup:clamp(src.cleanup,45),highlight:clamp(src.highlight,60),shadowDetail:clamp(src.shadowDetail,0),colorTone:signed(src.colorTone),temperature:signed(src.temperature),tint:signed(src.tint),surfaceFinish:src.surfaceFinish==='texture'?'texture':'solid',texturePresetId:String(src.texturePresetId||'').slice(0,100),textureScale:Number.isFinite(Number(src.textureScale))?Math.max(5,Math.min(150,Math.round((Number(src.textureScaleVersion)===2?Number(src.textureScale):Number(src.textureScale)*.2)/5)*5)):20,textureScaleVersion:2,textureStrength:clamp(src.textureStrength,100),textureBrightness:signed(src.textureBrightness),textureShadow:clamp(src.textureShadow,60)};
 }
 
 /* SKK Eleganstone preset metadata refers to the swatches in the customer's supplied brochure.
@@ -867,21 +867,65 @@ async function preloadTextureForScheme(scheme,viewId){
   textureImageCache.set(p.image,image);
  }));
 }
-/* CanvasPattern keeps speckles faithful to the supplied swatch, with scale and
-   photo shading. No image generation and no change to the source photograph. */
+/* Prepare natural-looking granite spray: retain fine high-frequency flecks,
+   tone down brochure-sized cloudy blobs and build a seam-free repeat tile.
+   The original uploaded swatch is never modified. */
+const micrograinCache=new WeakMap();
+function micrograinTile(image,tileW,tileH){
+ let cached=micrograinCache.get(image);
+ if(!cached){
+  const sw=Math.max(1,image.naturalWidth),sh=Math.max(1,image.naturalHeight);
+  const srcCanvas=document.createElement('canvas');srcCanvas.width=sw;srcCanvas.height=sh;
+  const srcCtx=srcCanvas.getContext('2d',{willReadFrequently:true});
+  srcCtx.drawImage(image,0,0,sw,sh);
+  const source=srcCtx.getImageData(0,0,sw,sh);
+  const blurredCanvas=document.createElement('canvas');blurredCanvas.width=sw;blurredCanvas.height=sh;
+  const blurCtx=blurredCanvas.getContext('2d',{willReadFrequently:true});
+  // The 8px source blur removes large marbled patches while preserving tiny flecks.
+  blurCtx.filter='blur('+Math.max(5,Math.round(Math.min(sw,sh)*.046))+'px)';
+  blurCtx.drawImage(srcCanvas,0,0);blurCtx.filter='none';
+  const blurry=blurCtx.getImageData(0,0,sw,sh).data,d=source.data,mean=[0,0,0];
+  for(let i=0;i<d.length;i+=4)for(let ch=0;ch<3;ch++)mean[ch]+=d[i+ch];
+  for(let ch=0;ch<3;ch++)mean[ch]/=(sw*sh);
+  for(let i=0;i<d.length;i+=4)for(let ch=0;ch<3;ch++){
+   const high=d[i+ch]-blurry[i+ch],low=blurry[i+ch]-mean[ch];
+   d[i+ch]=Math.max(0,Math.min(255,Math.round(mean[ch]+high*.95+low*.22)));
+  }
+  srcCtx.putImageData(source,0,0);
+  cached={base:srcCanvas,tiles:new Map()};
+  micrograinCache.set(image,cached);
+ }
+ const key=tileW+'x'+tileH;
+ if(cached.tiles.has(key))return cached.tiles.get(key);
+ // Mirror adjacent edges for a seamless repeat. Smoothing during downscaling
+ // avoids giant single-colour pixels and harsh seams on white mosque columns.
+ const tw=Math.max(2,tileW),th=Math.max(2,tileH);
+ const small=document.createElement('canvas');small.width=tw;small.height=th;
+ const sc=small.getContext('2d');sc.imageSmoothingEnabled=true;sc.imageSmoothingQuality='high';
+ sc.drawImage(cached.base,0,0,tw,th);
+ const tile=document.createElement('canvas');tile.width=tw*2;tile.height=th*2;
+ const g=tile.getContext('2d');g.imageSmoothingEnabled=true;
+ g.drawImage(small,0,0);
+ g.save();g.translate(tw*2,0);g.scale(-1,1);g.drawImage(small,0,0);g.restore();
+ g.save();g.translate(0,th*2);g.scale(1,-1);g.drawImage(small,0,0);g.restore();
+ g.save();g.translate(tw*2,th*2);g.scale(-1,-1);g.drawImage(small,0,0);g.restore();
+ cached.tiles.set(key,tile);
+ if(cached.tiles.size>30)cached.tiles.clear(),cached.tiles.set(key,tile);
+ return tile;
+}
 function drawTextureFinish(c,shade,m,w,h){
  const preset=presetById(m.texturePresetId),image=cachedTextureImage(preset);
  if(!image)return false;
  c.save();
- const scale=m.textureScale/100;
- const pattern=c.createPattern(image,'repeat');
- if(pattern&&typeof pattern.setTransform==='function'&&typeof DOMMatrix!=='undefined'){
-  pattern.setTransform(new DOMMatrix().scale(scale));
-  c.fillStyle=pattern;c.fillRect(0,0,w,h);
- }else{
-  const tileW=Math.max(1,Math.round(image.width*scale)),tileH=Math.max(1,Math.round(image.height*scale));
-  for(let y=0;y<h;y+=tileH)for(let x=0;x<w;x+=tileW)c.drawImage(image,x,y,tileW,tileH);
- }
+ // Scale relative to picture resolution: consistent grain size on a 2K editor
+ // image and the reduced-size A3 proposal export.
+ const resolutionRatio=Math.max(.45,Math.min(1.6,Math.max(w,h)/1600));
+ const scale=(m.textureScale/100)*resolutionRatio;
+ const tileW=Math.max(2,Math.round(image.naturalWidth*scale));
+ const tileH=Math.max(2,Math.round(image.naturalHeight*scale));
+ const fineTile=micrograinTile(image,tileW,tileH),pattern=c.createPattern(fineTile,'repeat');
+ if(!pattern){c.restore();return false;}
+ c.fillStyle=pattern;c.fillRect(0,0,w,h);
  const strength=m.textureStrength/100;
  if(strength<1){
   const avg=textureAverage(image);
@@ -955,6 +999,11 @@ function refreshTextureControls(){
  $('textureImportBtn').disabled=false;
  $('textureAddBtn').disabled=!!a.locked;
  if(m.surfaceFinish==='texture')renderTextureGrid();
+ $('textureScaleVal').textContent=m.textureScale+'%'+(m.textureScale<=20?' · Halus':m.textureScale<=40?' · Sederhana':' · Besar');
+ $('textureGrainPresets').querySelectorAll('[data-grain]').forEach(btn=>{
+  btn.disabled=!!a.locked;
+  btn.setAttribute('aria-pressed',String(Number(btn.dataset.grain)===m.textureScale));
+ });
 }
 $('surfaceFinish').addEventListener('change',ev=>{
  const a=selectedArea();if(!a||a.locked)return;
@@ -965,7 +1014,8 @@ for(const key of ['textureScale','textureStrength','textureBrightness','textureS
  $(key).addEventListener('input',ev=>{
   const a=selectedArea();if(!a||a.locked)return;
   const m=materialForView(a);m[key]=Number(ev.target.value);
-  $(key+'Val').textContent=(m[key]>0&&key==='textureBrightness'?'+':'')+m[key]+'%';
+  $(key+'Val').textContent=key==='textureScale'?m[key]+'%'+(m[key]<=20?' · Halus':m[key]<=40?' · Sederhana':' · Besar'):(m[key]>0&&key==='textureBrightness'?'+':'')+m[key]+'%';
+  if(key==='textureScale')$('textureGrainPresets').querySelectorAll('[data-grain]').forEach(btn=>btn.setAttribute('aria-pressed',String(Number(btn.dataset.grain)===m[key])));
   a.dirty=true;setDirty();requestRender();
  });
  $(key).addEventListener('dblclick',ev=>{
@@ -974,6 +1024,11 @@ for(const key of ['textureScale','textureStrength','textureBrightness','textureS
   $(key).dispatchEvent(new Event('input',{bubbles:true}));
  });
 }
+$('textureGrainPresets').querySelectorAll('[data-grain]').forEach(btn=>btn.addEventListener('click',()=>{
+ const a=selectedArea();if(!a||a.locked)return;
+ $('textureScale').value=btn.dataset.grain;
+ $('textureScale').dispatchEvent(new Event('input',{bubbles:true}));
+}));
 $('textureSearch').addEventListener('input',renderTextureGrid);
 $('textureToneFilter').addEventListener('change',renderTextureGrid);
 $('textureBrandFilter').addEventListener('change',renderTextureGrid);
@@ -1064,7 +1119,7 @@ function materialForView(area,scheme=currentScheme(),viewId=activeViewId){
  view.materialRecolour ||= {};
  view.materialRecolour[scheme.id] ||= {};
  const scoped=view.materialRecolour[scheme.id];
- if(!scoped[area.id])scoped[area.id]=normalMaterial(base);
+ if(!scoped[area.id]||Number(scoped[area.id].textureScaleVersion)!==2)scoped[area.id]=normalMaterial(scoped[area.id]||base);
  return scoped[area.id];
 }
 function materialKey(a,sch=currentScheme()){
