@@ -308,6 +308,8 @@ let compareActive=false;
 const imageCanvas=document.createElement('canvas'),imageCtx=imageCanvas.getContext('2d',{willReadFrequently:true});
 const shadeCanvas=document.createElement('canvas'),shadeCtx=shadeCanvas.getContext('2d');
 let width=1200,height=760,zoom=1,panX=0,panY=0,tool='polygon',spaceHeld=false,selectedId=null,polygon=[],polygonMode='add',polygonPresetMode='add',mouseImg=null,painting=false,panning=false,lastPoint=null,dragFrom=null,activePointers=new Map(),pinch=null,frameRequested=false,projectId=makeId(),dirty=true,isDemo=false,hasProjectPhoto=false;
+// SHIFT + pointer drag temporarily places a smooth Bezier point within Polygon.
+let penShiftHeld=false,penCurveDrag=null;
 let areas=[],schemes=[{id:'s1',name:'Scheme 1',colors:{}}],schemeId='s1',undoStack=[],redoStack=[],historyBusy=false;
 let toastTimer=null,refreshPending=false,workspacePanId=null,projectLegacyType='Exterior';
 // Product names are initially text-only. No speculative logos or color/product suitability claims.
@@ -1018,11 +1020,11 @@ function finishBrushSizeDrag(ev){
 }
 
 function syncToolVisuals(){const shown=activeTool();document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===shown));canvas.style.cursor=panning?'grabbing':shown==='hand'?'grab':(shown==='brush'||shown==='eraser'||shown==='line')?'none':'crosshair';workspace.style.cursor=spaceHeld?(panning?'grabbing':'grab'):'default';updateBrushCursor();updatePolygonLoupe();updatePolygonToolButton();}
-function cancelPolygon(){polygon=[];polygonMode=polygonPresetMode;mouseImg=null;updatePolygonControls();updateHint();requestRender();}
+function cancelPolygon(){penCurveDrag=null;polygon=[];polygonMode=polygonPresetMode;mouseImg=null;updatePolygonControls();updateHint();requestRender();}
 // Backspace removes only the latest uncommitted Polygon point; completed masks are untouched.
 function stepBackPolygonPoint(){
  if(tool!=='polygon'||polygon.length===0)return;
- polygon.pop();
+ polygon.pop();penCurveDrag=null;
  if(polygon.length===0){polygonMode=polygonPresetMode;mouseImg=null;}
  updatePolygonControls();updateHint();requestRender();
 }
@@ -1039,8 +1041,13 @@ function selectTool(t){
 }
 function updateHint(){
  if(spaceHeld){$('helpText').textContent='SPACE ditekan: Seret untuk gerakkan gambar · Lepaskan SPACE untuk kembali ke '+tool.toUpperCase();$('statusText').textContent='Gerak sementara (SPACE) · Tool asal: '+tool;return;}
+ if(tool==='polygon'&&penShiftHeld){
+  $('helpText').textContent='Pen Curve sementara: tahan SHIFT, klik dan seret titik untuk bentuk lengkung. Lepas SHIFT untuk sambung Polygon lurus.';
+  $('statusText').textContent='✒ Pen Curve (SHIFT) · '+polygon.length+' titik';
+  return;
+ }
  const activePolyMode=polygon.length?polygonMode:polygonPresetMode;
- const hints={polygon:activePolyMode==='transfer'?'Pindah Layer: tandakan bahagian berwarna dalam layer sumber, kemudian pilih layer destinasi.':activePolyMode==='subtract-all'?'Unselect Semua: tandakan satu kawasan untuk buang warna daripada SEMUA layer yang tidak dikunci.':activePolyMode==='subtract'?'Unselect: pilih kawasan untuk dibuang pada layer aktif.':activePolyMode==='add-empty'?'Isi Kosong: pilih hanya ruang belum berwarna.':'Polygon: klik bucu untuk tambah kawasan.',brush:'Brush: satu jari mewarna; dua jari hanya zoom/pan.',line:'Line: klik dan seret dari satu hujung ke hujung lain. Ubah ketebalan dengan Saiz, tahan Shift untuk garis mendatar/menegak.',eraser:'Eraser: satu jari memadam; dua jari hanya zoom/pan.',hand:'Seret untuk gerakkan gambar.'};
+ const hints={polygon:activePolyMode==='transfer'?'Pindah Layer: tandakan bahagian berwarna dalam layer sumber, kemudian pilih layer destinasi.':activePolyMode==='subtract-all'?'Unselect Semua: tandakan satu kawasan untuk buang warna daripada SEMUA layer yang tidak dikunci.':activePolyMode==='subtract'?'Unselect: pilih kawasan untuk dibuang pada layer aktif.':activePolyMode==='add-empty'?'Isi Kosong: pilih hanya ruang belum berwarna.':'Polygon: klik bucu untuk tambah kawasan. SHIFT + klik-seret untuk bahagian melengkung (Pen Curve); lepaskan SHIFT untuk kembali ke garisan lurus.',brush:'Brush: satu jari mewarna; dua jari hanya zoom/pan.',line:'Line: klik dan seret dari satu hujung ke hujung lain. Ubah ketebalan dengan Saiz, tahan Shift untuk garis mendatar/menegak.',eraser:'Eraser: satu jari memadam; dua jari hanya zoom/pan.',hand:'Seret untuk gerakkan gambar.'};
  $('helpText').textContent=hints[tool]+(tool==='polygon'&&activePolyMode==='subtract-all'?' Tidak perlu pilih layer dahulu.':(selectedArea()?' Area: '+selectedArea().name:' Tambah / pilih Area dahulu.'));
  $('statusText').textContent=tool==='polygon'?polygonModeMeta(activePolyMode).label+' · '+polygon.length+' titik':'Mode: '+tool;
 }
@@ -1162,7 +1169,19 @@ function layerCache(a,sch){const col=sch.colors[a.id]||'#E5DED2',key=materialKey
  return a.cache;
 }
 function drawImageTo(out,guide){out.clearRect(0,0,width,height);out.drawImage(imageCanvas,0,0);const sch=currentScheme();for(const a of schemeAreas(sch)){if(!schemeAreaVisible(a,sch))continue;out.globalAlpha=schemeAreaOpacity(a,sch);out.drawImage(layerCache(a,sch),0,0);out.globalAlpha=1;}
- if(guide && polygon.length){out.save();const strokeColor=polygonMode==='transfer'?'#31c9ec':(polygonMode==='subtract'||polygonMode==='subtract-all')?'#ff5261':(polygonMode==='add-empty'?'#4ee0b6':'#ffe164');const pointStroke=polygonMode==='transfer'?'#137a92':(polygonMode==='subtract'||polygonMode==='subtract-all')?'#a11c35':(polygonMode==='add-empty'?'#0a6b57':'#184a6c');out.strokeStyle=strokeColor;out.lineWidth=1.25/zoom;out.setLineDash([4/zoom,3/zoom]);out.beginPath();out.moveTo(polygon[0].x,polygon[0].y);for(let i=1;i<polygon.length;i++)out.lineTo(polygon[i].x,polygon[i].y);if(mouseImg&&tool==='polygon')out.lineTo(mouseImg.x,mouseImg.y);if((polygonMode==='subtract'||polygonMode==='subtract-all'||polygonMode==='add-empty')&&polygon.length>=3){out.closePath();out.fillStyle=(polygonMode==='subtract'||polygonMode==='subtract-all')?'rgba(245,47,70,.14)':'rgba(54,210,166,.14)';out.fill()}out.stroke();out.setLineDash([]);for(const p of polygon){out.beginPath();out.arc(p.x,p.y,1.5/zoom,0,Math.PI*2);out.fillStyle='#fff';out.fill();out.strokeStyle=pointStroke;out.lineWidth=.65/zoom;out.stroke();}out.restore();}
+ if(guide && polygon.length){out.save();const strokeColor=polygonMode==='transfer'?'#31c9ec':(polygonMode==='subtract'||polygonMode==='subtract-all')?'#ff5261':(polygonMode==='add-empty'?'#4ee0b6':'#ffe164');const pointStroke=polygonMode==='transfer'?'#137a92':(polygonMode==='subtract'||polygonMode==='subtract-all')?'#a11c35':(polygonMode==='add-empty'?'#0a6b57':'#184a6c');out.strokeStyle=strokeColor;out.lineWidth=1.25/zoom;out.setLineDash([4/zoom,3/zoom]);out.beginPath();tracePolygonPath(out,mouseImg&&tool==='polygon'?mouseImg:null);if((polygonMode==='subtract'||polygonMode==='subtract-all'||polygonMode==='add-empty')&&polygon.length>=3){out.closePath();out.fillStyle=(polygonMode==='subtract'||polygonMode==='subtract-all')?'rgba(245,47,70,.14)':'rgba(54,210,166,.14)';out.fill()}out.stroke();out.setLineDash([]);for(const p of polygon){out.beginPath();out.arc(p.x,p.y,1.5/zoom,0,Math.PI*2);out.fillStyle='#fff';out.fill();out.strokeStyle=pointStroke;out.lineWidth=.65/zoom;out.stroke();}
+ const drag=penCurveDrag,anchor=drag&&polygon[drag.index];
+ if(anchor&&(anchor.in||anchor.out)){
+  out.save();out.setLineDash([]);
+  out.strokeStyle='#27bedf';out.lineWidth=1/Math.max(.075,zoom);
+  out.beginPath();out.moveTo(anchor.in.x,anchor.in.y);out.lineTo(anchor.out.x,anchor.out.y);out.stroke();
+  for(const handle of [anchor.in,anchor.out]){
+   out.beginPath();out.arc(handle.x,handle.y,3/Math.max(.075,zoom),0,Math.PI*2);
+   out.fillStyle='#fff';out.fill();out.stroke();
+  }
+  out.restore();
+ }
+ out.restore();}
  if(guide && lineDrag){
   out.save();lineRectanglePath(out,lineDrag.start,lineDrag.end,lineDrag.size);
   out.fillStyle='rgba(28,165,215,.20)';out.fill();
@@ -1318,6 +1337,85 @@ window.addEventListener('resize',()=>{
 
 function mapPoint(ev){const rect=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(width,(ev.clientX-rect.left)/rect.width*width)),y:Math.max(0,Math.min(height,(ev.clientY-rect.top)/rect.height*height))}}
 function mapPointClampedToImage(ev){const rect=shell.getBoundingClientRect();return{x:Math.max(0,Math.min(width,(ev.clientX-rect.left)/rect.width*width)),y:Math.max(0,Math.min(height,(ev.clientY-rect.top)/rect.height*height))}}
+
+/* Hybrid polygon + Pen Curve geometry; original corner points remain untouched.
+   A Shift-drag on a point gives it mirrored incoming/outgoing Bezier handles. */
+function tracePolygonPath(path,cursor=null,close=false){
+ if(!polygon.length)return;
+ const first=polygon[0];path.moveTo(first.x,first.y);
+ let prev=first;
+ for(let i=1;i<polygon.length;i++){
+  const next=polygon[i];
+  if(prev.out||next.in){
+   const h1=prev.out||prev,h2=next.in||next;
+   path.bezierCurveTo(h1.x,h1.y,h2.x,h2.y,next.x,next.y);
+  }else path.lineTo(next.x,next.y);
+  prev=next;
+ }
+ if(close&&polygon.length>1){
+  if(prev.out||first.in){
+   const h1=prev.out||prev,h2=first.in||first;
+   path.bezierCurveTo(h1.x,h1.y,h2.x,h2.y,first.x,first.y);
+  }else path.lineTo(first.x,first.y);
+  path.closePath();
+ }else if(cursor){
+  if(prev.out)path.bezierCurveTo(prev.out.x,prev.out.y,cursor.x,cursor.y,cursor.x,cursor.y);
+  else path.lineTo(cursor.x,cursor.y);
+ }
+}
+// Transfer / clear-all operations use a flattened version of the same curve.
+function polygonToPoints(){
+ if(!polygon.length)return [];
+ const result=[{x:polygon[0].x,y:polygon[0].y}];
+ for(let i=1;i<=polygon.length;i++){
+  const a=polygon[i-1],b=polygon[i%polygon.length];
+  if(a.out||b.in){
+   const p1=a.out||a,p2=b.in||b;
+   const len=Math.hypot(p1.x-a.x,p1.y-a.y)+Math.hypot(p2.x-p1.x,p2.y-p1.y)+Math.hypot(b.x-p2.x,b.y-p2.y);
+   const steps=Math.max(8,Math.min(512,Math.ceil(len/3)));
+   for(let j=1;j<=steps;j++){
+    const t=j/steps,u=1-t;
+    result.push({x:u*u*u*a.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*b.x,
+      y:u*u*u*a.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*b.y});
+   }
+  }else result.push({x:b.x,y:b.y});
+ }
+ return result;
+}
+function addPolygonPointWithPen(ev,pt){
+ const count=polygon.length;
+ handlePolygonPoint(ev,pt);
+ if(ev.pointerType==='touch'||tool!=='polygon'||polygon.length!==count+1)return;
+ penCurveDrag={pointerId:ev.pointerId,index:polygon.length-1,
+  startX:ev.clientX,startY:ev.clientY,enabled:ev.shiftKey,moved:false};
+}
+// Pointer movement changes only the active Bezier point and never changes tools permanently.
+function updatePenCurveDrag(ev,map){
+ const drag=penCurveDrag;
+ if(!drag||drag.pointerId!==ev.pointerId)return false;
+ if(!drag.enabled&&ev.shiftKey)drag.enabled=true;
+ if(!drag.enabled)return false;
+ const anchor=polygon[drag.index];
+ if(!anchor)return false;
+ const distance=Math.hypot(ev.clientX-drag.startX,ev.clientY-drag.startY);
+ if(!drag.moved&&distance<3)return false;
+ drag.moved=true;
+ const pt=map(ev),dx=pt.x-anchor.x,dy=pt.y-anchor.y;
+ anchor.in={x:anchor.x-dx,y:anchor.y-dy};
+ anchor.out={x:anchor.x+dx,y:anchor.y+dy};
+ mouseImg=null;updatePolygonLoupe();requestRender();
+ return true;
+}
+function finishPenCurveDrag(cancel=false){
+ const drag=penCurveDrag;if(!drag)return;
+ penCurveDrag=null;
+ const anchor=polygon[drag.index];
+ if(cancel&&anchor&&drag.index===polygon.length-1)polygon.pop();
+ else if(!drag.moved&&anchor){delete anchor.in;delete anchor.out;}
+ if(!polygon.length)polygonMode=polygonPresetMode;
+ updatePolygonControls();updateHint();requestRender();
+}
+
 function handlePolygonPoint(ev,pt){
  if(performance.now()<polygonJustCompletedUntil)return;
  if(historyBusy)return;
@@ -1924,9 +2022,9 @@ async function redoMask(){return travelMaskHistory(redoStack,undoStack,'Redo');}
 function finishSubtractAllPolygon(){
  if(historyBusy){toast('Tunggu Undo / Redo selesai dahulu.');return;}
  if(!hasProjectPhoto||polygon.length<3)return;
- const bounds=moveBounds(polygon);
+ const expanded=polygonToPoints(),bounds=moveBounds(expanded);
  if(bounds.w<=0||bounds.h<=0){cancelPolygon();return;}
- const intersects=a=>partContainsMask(movePart(a,polygon,bounds));
+ const intersects=a=>partContainsMask(movePart(a,expanded,bounds));
  const affected=schemeAreas().filter(a=>!a.locked&&intersects(a));
  const lockedCount=schemeAreas().filter(a=>a.locked&&intersects(a)).length;
  if(!affected.length){
@@ -1939,9 +2037,7 @@ function finishSubtractAllPolygon(){
  for(const a of affected){
   const c=a.mask.getContext('2d');
   c.save();c.globalCompositeOperation='destination-out';c.fillStyle='#fff';
-  c.beginPath();c.moveTo(polygon[0].x,polygon[0].y);
-  for(let i=1;i<polygon.length;i++)c.lineTo(polygon[i].x,polygon[i].y);
-  c.closePath();c.fill();c.restore();a.dirty=true;
+  c.beginPath();tracePolygonPath(c,null,true);c.fill();c.restore();a.dirty=true;
  }
  clearFinishedPolygonLines();setDirty();updateHistoryButtons();requestRender();
  toast('Warna dipadam daripada '+affected.length+' layer.'+(lockedCount?' '+lockedCount+' layer dikunci dikekalkan.':'')+' Ctrl+Z untuk Undo.');
@@ -2034,7 +2130,7 @@ function openLayerTransfer(){
  const src=selectedArea();
  if(!src||polygon.length<3)return;
  if(src.locked)return toast('Layer sumber dikunci.');
- const pts=polygon.map(p=>({x:p.x,y:p.y})),r=moveBounds(pts);
+ const pts=polygonToPoints(),r=moveBounds(pts);
  if(r.w<1||r.h<1)return toast('Pilihan terlalu kecil.');
  if(!partContainsMask(movePart(src,pts,r)))return toast('Tiada kawasan berwarna pada layer '+src.name+' dalam pilihan.');
  pendingLayerMove={srcId:src.id,pts,r};
@@ -2115,7 +2211,35 @@ async function travelTransferredLayers(from,to,label){
  finally{historyBusy=false;updateHistoryButtons();}
 }
 
-function finishPolygon(){if(polygonMode==='transfer'){openLayerTransfer();return;}if(polygonMode==='subtract-all'){finishSubtractAllPolygon();return;}if(historyBusy){toast('Tunggu Undo / Redo selesai dahulu.');return;}const a=selectedArea();if(!a||polygon.length<3)return;if(a.locked){cancelPolygon();toast('Layer dikunci. Polygon tidak mengubah mask.');return;}rememberMask(a);const ac=a.mask.getContext('2d');if(polygonMode==='subtract'){ac.globalCompositeOperation='destination-out';ac.fillStyle='white';ac.beginPath();ac.moveTo(polygon[0].x,polygon[0].y);for(let i=1;i<polygon.length;i++)ac.lineTo(polygon[i].x,polygon[i].y);ac.closePath();ac.fill();ac.globalCompositeOperation='source-over';}else if(polygonMode==='add-empty'){const temp=document.createElement('canvas');temp.width=width;temp.height=height;const tc=temp.getContext('2d');tc.fillStyle='white';tc.beginPath();tc.moveTo(polygon[0].x,polygon[0].y);for(let i=1;i<polygon.length;i++)tc.lineTo(polygon[i].x,polygon[i].y);tc.closePath();tc.fill();tc.globalCompositeOperation='destination-out';for(const other of schemeAreas()){if(other.mask)tc.drawImage(other.mask,0,0);}tc.globalCompositeOperation='source-over';ac.drawImage(temp,0,0);}else{ac.globalCompositeOperation='source-over';ac.fillStyle='white';ac.beginPath();ac.moveTo(polygon[0].x,polygon[0].y);for(let i=1;i<polygon.length;i++)ac.lineTo(polygon[i].x,polygon[i].y);ac.closePath();ac.fill();ac.globalCompositeOperation='source-over';}a.dirty=true;const didSubtract=polygonMode==='subtract';const didAddEmpty=polygonMode==='add-empty';polygonMode=polygonPresetMode;clearFinishedPolygonLines();setDirty();requestRender();if(didSubtract)toast('Kawasan dipadam daripada Area aktif (ALT).');if(didAddEmpty)toast('Hanya kawasan yang belum diwarnakan ditambah ke Area aktif (Ctrl+Alt).');}
+function finishPolygon(){
+ if(penCurveDrag)finishPenCurveDrag();
+ if(polygonMode==='transfer'){openLayerTransfer();return;}
+ if(polygonMode==='subtract-all'){finishSubtractAllPolygon();return;}
+ if(historyBusy){toast('Tunggu Undo / Redo selesai dahulu.');return;}
+ const a=selectedArea();
+ if(!a||polygon.length<3)return;
+ if(a.locked){cancelPolygon();toast('Layer dikunci. Polygon tidak mengubah mask.');return;}
+ rememberMask(a);
+ const ac=a.mask.getContext('2d');
+ const subtract=polygonMode==='subtract',addEmpty=polygonMode==='add-empty';
+ if(subtract){
+  ac.save();ac.globalCompositeOperation='destination-out';ac.fillStyle='white';
+  ac.beginPath();tracePolygonPath(ac,null,true);ac.fill();ac.restore();
+ }else if(addEmpty){
+  const temp=document.createElement('canvas');temp.width=width;temp.height=height;
+  const tc=temp.getContext('2d');tc.fillStyle='white';
+  tc.beginPath();tracePolygonPath(tc,null,true);tc.fill();
+  tc.globalCompositeOperation='destination-out';
+  for(const other of schemeAreas())if(other.mask)tc.drawImage(other.mask,0,0);
+  tc.globalCompositeOperation='source-over';ac.drawImage(temp,0,0);
+ }else{
+  ac.save();ac.globalCompositeOperation='source-over';ac.fillStyle='white';
+  ac.beginPath();tracePolygonPath(ac,null,true);ac.fill();ac.restore();
+ }
+ a.dirty=true;polygonMode=polygonPresetMode;clearFinishedPolygonLines();setDirty();requestRender();
+ if(subtract)toast('Kawasan dipadam daripada Area aktif (ALT).');
+ if(addEmpty)toast('Hanya kawasan yang belum diwarnakan ditambah ke Area aktif (Ctrl+Alt).');
+}
 // Line paints a straight rectangle on the active layer mask, with square ends.
 // The preview is non-destructive, with one Undo operation recorded on release.
 function lineRectanglePath(c,start,end,size){
@@ -2211,14 +2335,14 @@ canvas.addEventListener('pointerdown',ev=>{
  if(tool==='polygon'&&polygonPresetMode==='subtract-all'){
   if(!hasProjectPhoto){toast('Upload gambar dahulu.');return;}
   if(ev.pointerType==='touch'){startTouchPolygonPress(ev);return;}
-  handlePolygonPoint(ev,pt);return;
+  addPolygonPointWithPen(ev,pt);return;
  }
  const area=selectedArea();
  if(!area){toast('Tambah atau pilih Area dahulu.');return;}
  if(area.locked){toast('Layer dikunci. Buka mangga dahulu untuk edit.');return;}
  if(tool==='polygon'){
   if(ev.pointerType==='touch'){startTouchPolygonPress(ev);return;}
-  handlePolygonPoint(ev,pt);return;
+  addPolygonPointWithPen(ev,pt);return;
  }
  if(tool==='brush'||tool==='eraser')startBrushStroke(ev,area,pt);
  else if(tool==='line')startLineStroke(ev,area,pt);
@@ -2241,6 +2365,7 @@ canvas.addEventListener('pointermove',ev=>{
   if(dragFrom.pointerId!==ev.pointerId)return;
   panX=dragFrom.panX+(ev.clientX-dragFrom.x);panY=dragFrom.panY+(ev.clientY-dragFrom.y);applyTransform();return;
  }
+ if(updatePenCurveDrag(ev,mapPoint))return;
  if(ev.pointerType==='touch'&&moveTouchPolygonPress(ev))return;
  if(brushStroke){
   if(brushStroke.pointerId!==ev.pointerId)return;
@@ -2261,6 +2386,7 @@ canvas.addEventListener('pointermove',ev=>{
 });
 function endPointer(ev){
  if(brushSizeDrag&&finishBrushSizeDrag(ev))return;
+ if(penCurveDrag?.pointerId===ev.pointerId)finishPenCurveDrag(ev.type!=='pointerup');
  if(ev.pointerType==='touch')finishTouchPolygonPress(ev,ev.type==='pointercancel');
  if(brushStroke?.pointerId===ev.pointerId)finishBrushStroke(ev.type==='pointerup'&&!pinch&&!touchGestureMulti);
   if(lineDrag?.pointerId===ev.pointerId)finishLineStroke(ev.type==='pointerup'&&!pinch&&!touchGestureMulti,ev);
@@ -2274,6 +2400,7 @@ canvas.addEventListener('pointerleave',ev=>{if(touchPolygonPress?.pointerId===ev
 workspace.addEventListener('pointerleave',ev=>{if(touchPolygonPress?.pointerId===ev.pointerId)return;if(!workspace.contains(ev.relatedTarget)){mouseImg=null;cursorPointer=null;updateBrushCursor();updatePolygonLoupe();}});
 canvas.addEventListener('contextmenu',ev=>{if(brushSizeDrag || tool==='polygon' || (brushToolIsActive()&&ev.altKey))ev.preventDefault();});
 canvas.addEventListener('lostpointercapture',ev=>{
+ if(penCurveDrag?.pointerId===ev.pointerId)finishPenCurveDrag(true);
  if(brushSizeDrag&&ev.pointerId===brushSizeDrag.pointerId)finishBrushSizeDrag(null);
  if(brushStroke?.pointerId===ev.pointerId)finishBrushStroke(false);
   if(lineDrag?.pointerId===ev.pointerId)finishLineStroke(false,ev);
@@ -2298,7 +2425,7 @@ workspace.addEventListener('pointerdown',ev=>{
    if(a.locked){toast('Layer dikunci. Buka mangga dahulu untuk edit.');return;}
   }
   if(ev.pointerType==='touch'){startTouchPolygonPress(ev);return;}
-  const pt=mapPointClampedToImage(ev);handlePolygonPoint(ev,pt);return;
+  const pt=mapPointClampedToImage(ev);workspace.setPointerCapture(ev.pointerId);addPolygonPointWithPen(ev,pt);return;
  }
  if(workspacePanId!==null||panning||activeTool()!=='hand')return;
  workspacePanId=ev.pointerId;workspace.setPointerCapture(ev.pointerId);panning=true;dragFrom={pointerId:ev.pointerId,x:ev.clientX,y:ev.clientY,panX,panY};syncToolVisuals();
@@ -2307,13 +2434,14 @@ workspace.addEventListener('pointermove',ev=>{
  if(compareActive)return;
  if(ev.pointerType==='touch'&&activePointers.has(ev.pointerId)){activePointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});if(updatePinchFromPointers())return;}
  if(ev.pointerType==='touch'&&touchPolygonPress?.pointerId===ev.pointerId){moveTouchPolygonPress(ev);return;}
+ if(updatePenCurveDrag(ev,mapPointClampedToImage))return;
  if(tool==='polygon' && ev.target!==canvas && workspacePanId===null && !panning){if(ev.pointerType!=='touch')cursorPointer={x:ev.clientX,y:ev.clientY,pointerType:ev.pointerType};mouseImg=mapPointClampedToImage(ev);updatePolygonLoupe();if(polygon.length)requestRender();}
  if(workspacePanId!==ev.pointerId||!dragFrom)return;panX=dragFrom.panX+(ev.clientX-dragFrom.x);panY=dragFrom.panY+(ev.clientY-dragFrom.y);applyTransform();
 });
-function endWorkspacePan(ev){if(ev.pointerType==='touch'&&activePointers.has(ev.pointerId)){finishTouchPolygonPress(ev,ev.type==='pointercancel');releaseActiveTouchPointer(ev.pointerId);}
+function endWorkspacePan(ev){if(penCurveDrag?.pointerId===ev.pointerId)finishPenCurveDrag(ev.type!=='pointerup');if(ev.pointerType==='touch'&&activePointers.has(ev.pointerId)){finishTouchPolygonPress(ev,ev.type==='pointercancel');releaseActiveTouchPointer(ev.pointerId);}
 if(workspacePanId!==ev.pointerId)return;workspacePanId=null;panning=false;dragFrom=null;syncToolVisuals();}
 workspace.addEventListener('pointerup',endWorkspacePan);workspace.addEventListener('pointercancel',endWorkspacePan);
-workspace.addEventListener('lostpointercapture',ev=>{if(ev.target!==workspace)return; if(activePointers.has(ev.pointerId))releaseActiveTouchPointer(ev.pointerId); if(workspacePanId===ev.pointerId){workspacePanId=null;panning=false;dragFrom=null;syncToolVisuals();}});
+workspace.addEventListener('lostpointercapture',ev=>{if(ev.target!==workspace)return; if(penCurveDrag?.pointerId===ev.pointerId)finishPenCurveDrag(true); if(activePointers.has(ev.pointerId))releaseActiveTouchPointer(ev.pointerId); if(workspacePanId===ev.pointerId){workspacePanId=null;panning=false;dragFrom=null;syncToolVisuals();}});
 canvas.addEventListener('dblclick',ev=>{if(tool==='polygon'&&polygon.length>=3){ev.preventDefault();finishPolygon();}});
 workspace.addEventListener('dblclick',ev=>{if(compareActive)return;if(ev.target===canvas)return;if(tool==='polygon'&&polygon.length>=3){ev.preventDefault();finishPolygon();}});
 workspace.addEventListener('wheel',ev=>{ev.preventDefault();if(compareActive)return;zoomAt(ev.clientX,ev.clientY,zoom*(ev.deltaY<0?1.12:.89));},{passive:false});
@@ -3344,12 +3472,13 @@ async function listWebProjects(client,user){
  });
 }
 
-updatePolygonToolButton();$('helpBtn').onclick=()=>openModal(`<div class="modal-head"><h2>Cara Menggunakan Colour Scheme Studio V3.40</h2><button class="btn" data-close>✕ Tutup</button></div><ol><li>Ikon tong sampah dalam senarai layer memadam layer yang dipilih selepas pengesahan. Layer terkunci mesti dibuka dahulu.</li><li><b>Palette Saya:</b> 120 warna daripada katalog telah dimasukkan mengikut kod dan nama. Cari kod/nama di ruangan carian. Klik Tambah / Urus untuk tambah warna sendiri, padam atau pulihkan 120 warna katalog. Eksport JSON untuk kongsi dengan staf. HEX diambil sebagai anggaran digital daripada swatch PDF; warna sebenar boleh berbeza.</li><li>Upload gambar projek. Gunakan <b>Crop Gambar</b> pada panel Foto untuk potong tepi yang tidak diperlukan. Seret empat penjuru atau bahagian dalam pilihan crop, kemudian klik Crop Gambar. Foto dan mask pada sudut aktif akan dicrop bersama supaya sejajar. Simpan fail projek untuk backup.</li><li>Klik <b>Tambah Area</b> dan namakan kawasan, misalnya "Dinding Utama".</li><li>Pilih <b>Polygon</b>, klik bucu kawasan, kemudian <b>Siap Polygon</b>. <b>Telefon:</b> sentuh dan tahan sekitar 0.25 saat pada gambar hingga Microscope Zoom muncul, seret untuk laraskan titik dan lepaskan jari untuk meletakkan titik. Ulang setiap bucu. Ketikan ringkas juga masih boleh. Tekan dua kali juga boleh untuk lengkapkan polygon menggunakan tetikus. <b>Tekan Backspace</b> untuk undur/buang titik Polygon terakhir, satu demi satu, sebelum menyiapkan polygon. Ia tidak mengubah kawasan yang sudah siap. <b>Klik di luar gambar juga dibenarkan</b>; titik akan automatik melekat pada tepi/hujung gambar.</li><li><b>Unselect</b>: Tahan butang <b>Polygon</b> untuk buka submenu dan pilih <b>Unselect</b>, atau tahan <b>ALT</b> semasa klik titik pertama. Klik bucu-bucu polygon dan tekan <b>Buang Kawasan</b> atau double-click. Hanya mask Area yang dipilih dipadam. <b>Ctrl+Z</b> untuk undo.</li><li><b>Isi kawasan kosong sahaja</b>: Tahan butang <b>Polygon</b> untuk buka submenu dan pilih <b>Isi Kosong</b>, atau tahan <b>Ctrl + Alt</b> semasa klik titik pertama. Apabila polygon siap, sistem hanya akan menambah bahagian yang <b>belum diwarnakan oleh mana-mana Area</b>. Sesuai untuk isi dinding besar tanpa menimpa beam, tiang atau kawasan yang telah siap diwarnakan.</li><li><b>⇄ Pindah Layer:</b> Pilih layer sumber, gunakan butang Pindah Layer atau submenu Polygon, klik titik untuk pilih kawasan berwarna. Klik Pilih Destinasi, kemudian pilih layer baharu atau sedia ada. Kawasan pindah dipadam automatik daripada layer asal. Undo/Redo mengembalikan kedua-dua mask.</li><li><b>Microscope:</b> Tekan <b>Zoom ON / OFF</b> untuk hidup atau matikan bulatan pembesar semasa Polygon. Touch Polygon masih menggunakan tahan, seret dan lepas walaupun microscope dimatikan.</li><li><b>Rename layer:</b> Double-click nama layer untuk lihat senarai cadangan (General Wall, Feature Wall, Coping, Ceiling, Beam, Column, Fence, Fascia, Door, Window Frame). Pilih cadangan atau taip nama sendiri.</li><li><b>Redo:</b> Klik Redo atau tekan Ctrl+Y / Ctrl+Shift+Z selepas Undo untuk pulihkan sapuan/mask yang dibatalkan. Langkah baharu selepas Undo akan mengosongkan Redo.</li><li><b>Brush/Eraser live preview:</b> Pada telefon, satu jari mewarna/memadam; apabila jari kedua masuk, sapuan sementara dibatalkan dan dua jari hanya menggerakkan atau mengezum gambar. Halakan cursor ke gambar; bulatan menunjukkan diameter sebenar mengikut zoom, tanpa mengubah hasil. Untuk ubah saiz, <b>tahan ALT + klik kanan, kemudian drag ke kiri/kanan</b>: kiri = kecil, kanan = besar. Lepaskan klik kanan untuk kembali kepada Brush/Eraser asal. Slider Saiz turut berubah secara langsung.</li><li>Pilih <b>Brush</b> untuk tambah mask atau <b>Eraser</b> untuk buang lebihan mask. Untuk menggerakkan gambar, <b>tahan Spacebar dan seret</b>; apabila dilepaskan, tool asal kembali secara automatik. Tool <b>Gerak</b> (H) masih boleh dipilih secara kekal. Scroll / dua jari untuk zoom-pan.</li><li>Masukkan warna HEX, pilih swatch, dan laraskan kekuatan warna. Tambah Area untuk bahagian lain. <b>Double-click pada nama layer di senarai kiri</b> untuk rename terus; <b>Enter</b> untuk simpan, <b>Esc</b> untuk batal, atau klik di luar untuk simpan. Nama layer turut tersimpan dalam fail projek. <b>Tarik layer naik/turun</b> untuk susun urutan warna bila kawasan bertindih (atas = depan). Pada telefon, tarik ikon ⠿. Tekan <b>Alt + ↑ / ↓</b> untuk ubah susunan menggunakan keyboard.</li><li><b>Hide / Show layer:</b> Ikon mata di kanan layer menyembunyikan atau menampilkan warna tanpa membuang mask. <b>Lock / Unlock:</b> Ikon mangga mengunci perubahan Polygon, Brush, Eraser, warna, opacity, rename, padam dan drag bagi layer itu. Klik mangga lagi untuk buka. Status tersimpan dalam projek.</li><li>Sistem bermula dengan <b>Scheme 1</b> sahaja. Klik <b>Duplikasi Scheme</b> untuk Scheme 2, 3 dan seterusnya tanpa masking semula. Projek lama yang masih ada Scheme A/B/C akan ditukar kepada nombor; salinan B/C default yang belum diubah dibuang, tetapi kombinasi warna lama yang berbeza dikekalkan.</li><li><b>Unselect Semua:</b> Pilih butang ◌ Unselect Semua di bar tools, lukis polygon kemudian klik titik awal atau Siap Polygon. Semua warna layer di dalam kawasan itu dipadam serentak tanpa perlu memilih layer. Layer yang dikunci dilangkau; tekan Ctrl+Z untuk Undo semua layer tersebut sekali gus.</li><li><b>Copy/Paste Layer antara Option:</b> Pilih layer di Option 1 lalu klik Copy Layer. Tukar kepada Option 2 atau Option 3 dan klik Paste Layer. Nama, warna, kategori produk atau Colour Scheme Only, semua tetapan Material Recolour, opacity, dan mask pada setiap sudut gambar akan disalin sebagai layer baharu yang berasingan. Layer asal tidak berubah.</li><li><b>Colour Scheme Only:</b> Pilih kategori Colour Scheme Only (Tanpa Produk) untuk layer visual seperti Ceiling. Kawasan masih boleh diwarnakan pada gambar dan Export PDF, tetapi tiada pilihan produk dan tidak dipaparkan dalam jadual warna/legend bawah. Kod HEX masih boleh digunakan semasa mewarna.</li><li><b>Duplicate Scheme:</b> Setiap cadangan menggunakan layer dan mask berasingan. Menambah, menduplikasi, membuang, mengubah bentuk atau menamakan layer di Option 2 tidak menjejaskan Option 1 atau Option lain. Duplikasi Scheme menyalin layer sedia ada ke ID dan mask baharu supaya boleh diedit secara bebas.</li><li><b>Setting setiap Scheme:</b> Setiap cadangan kini mempunyai tetapan kemasan berasingan untuk setiap layer (texture, cleanup, highlight, Detail Shadow, Gelap/Cerah Warna, kekuatan warna, dan hide/show). Duplikasi menyalin tetapan awal tetapi perubahan selepas itu tidak menjejaskan Scheme lain. Mask polygon kekal dikongsi supaya tidak perlu pilih kawasan semula.</li><li><b>Material Recolour V1:</b> Pilih layer dan tetapkan Jenis Kemasan sebagai Flat, Preserve Texture atau Metallic Tint. Kawalan Kekalkan Tekstur, Kurangkan Kesan Lama dan Kekalkan Highlight digunakan untuk gambar editor, Before/After serta semua Scheme dalam PDF A3. Clean-up ialah simulasi penurasan imej tanpa AI, bukan pemulihan gambar sebenar. Slider Gelap / Cerah Warna (-100% hingga +100%, asal 0%) hanya mengubah warna cat terpilih, bukan exposure foto asal. Ia disimpan mengikut layer dan turut digunakan dalam PDF. Tetapan disimpan dalam fail .bcsproj bagi setiap layer; projek lama menggunakan Flat secara automatik.</li><li><b>Produk Cat:</b> Di Urus Produk Cat, kategori kini boleh ditambah, dinamakan semula atau dibuang jika tidak digunakan. MultiProof 5000 dipadankan ke Roof Coating. Di Property Area pilih Kategori Permukaan dan Produk Cat pada setiap layer. Pilih siri secara manual supaya projek lama tidak tersalah label. Gunakan <b>Urus Produk Cat</b> untuk tambah/edit/padam siri dan Export/Import katalog JSON bagi staf. Logo rasmi produk digunakan automatik dalam Colour Legend PDF A3. Produk tanpa logo rasmi masih dipaparkan sebagai teks. Logo boleh ditukar dalam Urus Produk Cat. Warna yang dikongsi dua produk akan disenaraikan berasingan. Jika kumpulan warna melebihi ruang footer, sistem jana halaman sambungan.</li><li><b>Simpan Lokal</b> hanya untuk pelayar/peranti semasa. Gunakan <b>Fail Projek</b> untuk menghantar fail kerja kepada staf melalui Google Drive. Staf gunakan <b>Buka → Import Fail Projek</b>.</li><li><b>Rujukan Dokumen:</b> CSBP kekal, tarikh Malaysia dijana automatik, dan staf isi Disediakan Oleh, Nama Sale dan No. Folder. Contoh: CSBP/18/10/26/FAEZI/SHAFIT/10. Rujukan penuh tertera pada PDF dan disimpan dalam fail projek.</li><li><b>Before / After:</b> Tekan butang Before / After pada toolbar untuk membandingkan foto asal (kiri) dengan hasil warna Scheme aktif (kanan). Tekan Kembali ke Editor untuk sambung masking. Perbandingan ialah pratonton sahaja dan tidak mengubah atau menyimpan apa-apa mask baharu.</li><li><b>Export</b> di bahagian atas kanan membuka submenu <b>Export A3</b> dan <b>View PDF</b>. Export A3 menjana dokumen A3 (cover + cadangan) dan membuka pilihan Print / Save as PDF. Susun Gambar A3 membuka Layout Designer untuk drag, resize dan crop gambar serta menggunakan layout sama bagi semua Scheme. View PDF membuka pratonton A3 tanpa dialog cetak automatik; gunakan butang Print / Save as PDF dalam pratonton apabila bersedia.</li></ol><p><b>Shortcut:</b> <span class="shortcut">V</span> Polygon · <span class="shortcut">C</span> Unselect · <span class="shortcut">X</span> Isi Kosong · <span class="shortcut">B</span> Brush · <span class="shortcut">E</span> Eraser · <span class="shortcut">H</span> Gerak · <span class="shortcut">Tekan lama Polygon</span> Buka submenu Polygon / Unselect / Isi Kosong · <span class="shortcut">ALT + Polygon</span> Unselect kawasan · <span class="shortcut">Ctrl + Alt + Polygon</span> Isi kawasan kosong sahaja · <span class="shortcut">Klik luar gambar</span> Titik akan melekat pada tepi gambar · <span class="shortcut">SPACE + Drag</span> Gerak sementara · <span class="shortcut">Alt + Right Drag</span> Saiz Eraser/Brush · <span class="shortcut">Backspace</span> Undur titik Polygon · <span class="shortcut">Ctrl+Z</span> Undo mask · <span class="shortcut">Ctrl+Y / Ctrl+Shift+Z</span> Redo mask.</p><p><b>Had V1:</b> Masking masih manual; pengesanan dinding automatik, akaun staf dan sync automatik akan memerlukan pembangunan cloud.</p>`);
+updatePolygonToolButton();$('helpBtn').onclick=()=>openModal(`<div class="modal-head"><h2>Cara Menggunakan Colour Scheme Studio V3.40</h2><button class="btn" data-close>✕ Tutup</button></div><ol><li>Ikon tong sampah dalam senarai layer memadam layer yang dipilih selepas pengesahan. Layer terkunci mesti dibuka dahulu.</li><li><b>Palette Saya:</b> 120 warna daripada katalog telah dimasukkan mengikut kod dan nama. Cari kod/nama di ruangan carian. Klik Tambah / Urus untuk tambah warna sendiri, padam atau pulihkan 120 warna katalog. Eksport JSON untuk kongsi dengan staf. HEX diambil sebagai anggaran digital daripada swatch PDF; warna sebenar boleh berbeza.</li><li>Upload gambar projek. Gunakan <b>Crop Gambar</b> pada panel Foto untuk potong tepi yang tidak diperlukan. Seret empat penjuru atau bahagian dalam pilihan crop, kemudian klik Crop Gambar. Foto dan mask pada sudut aktif akan dicrop bersama supaya sejajar. Simpan fail projek untuk backup.</li><li>Klik <b>Tambah Area</b> dan namakan kawasan, misalnya "Dinding Utama".</li><li>Pilih <b>Polygon</b>, klik bucu kawasan, kemudian <b>Siap Polygon</b>. <b>Telefon:</b> sentuh dan tahan sekitar 0.25 saat pada gambar hingga Microscope Zoom muncul, seret untuk laraskan titik dan lepaskan jari untuk meletakkan titik. Ulang setiap bucu. Ketikan ringkas juga masih boleh. Tekan dua kali juga boleh untuk lengkapkan polygon menggunakan tetikus. <b>SHIFT + klik-seret</b> semasa menggunakan Polygon untuk menghasilkan titik lengkung seperti Pen Tool; lepaskan SHIFT untuk kembali ke garis lurus. Lengkung boleh dibuang satu titik menggunakan Backspace. <b>Tekan Backspace</b> untuk undur/buang titik Polygon terakhir, satu demi satu, sebelum menyiapkan polygon. Ia tidak mengubah kawasan yang sudah siap. <b>Klik di luar gambar juga dibenarkan</b>; titik akan automatik melekat pada tepi/hujung gambar.</li><li><b>Unselect</b>: Tahan butang <b>Polygon</b> untuk buka submenu dan pilih <b>Unselect</b>, atau tahan <b>ALT</b> semasa klik titik pertama. Klik bucu-bucu polygon dan tekan <b>Buang Kawasan</b> atau double-click. Hanya mask Area yang dipilih dipadam. <b>Ctrl+Z</b> untuk undo.</li><li><b>Isi kawasan kosong sahaja</b>: Tahan butang <b>Polygon</b> untuk buka submenu dan pilih <b>Isi Kosong</b>, atau tahan <b>Ctrl + Alt</b> semasa klik titik pertama. Apabila polygon siap, sistem hanya akan menambah bahagian yang <b>belum diwarnakan oleh mana-mana Area</b>. Sesuai untuk isi dinding besar tanpa menimpa beam, tiang atau kawasan yang telah siap diwarnakan.</li><li><b>⇄ Pindah Layer:</b> Pilih layer sumber, gunakan butang Pindah Layer atau submenu Polygon, klik titik untuk pilih kawasan berwarna. Klik Pilih Destinasi, kemudian pilih layer baharu atau sedia ada. Kawasan pindah dipadam automatik daripada layer asal. Undo/Redo mengembalikan kedua-dua mask.</li><li><b>Microscope:</b> Tekan <b>Zoom ON / OFF</b> untuk hidup atau matikan bulatan pembesar semasa Polygon. Touch Polygon masih menggunakan tahan, seret dan lepas walaupun microscope dimatikan.</li><li><b>Rename layer:</b> Double-click nama layer untuk lihat senarai cadangan (General Wall, Feature Wall, Coping, Ceiling, Beam, Column, Fence, Fascia, Door, Window Frame). Pilih cadangan atau taip nama sendiri.</li><li><b>Redo:</b> Klik Redo atau tekan Ctrl+Y / Ctrl+Shift+Z selepas Undo untuk pulihkan sapuan/mask yang dibatalkan. Langkah baharu selepas Undo akan mengosongkan Redo.</li><li><b>Brush/Eraser live preview:</b> Pada telefon, satu jari mewarna/memadam; apabila jari kedua masuk, sapuan sementara dibatalkan dan dua jari hanya menggerakkan atau mengezum gambar. Halakan cursor ke gambar; bulatan menunjukkan diameter sebenar mengikut zoom, tanpa mengubah hasil. Untuk ubah saiz, <b>tahan ALT + klik kanan, kemudian drag ke kiri/kanan</b>: kiri = kecil, kanan = besar. Lepaskan klik kanan untuk kembali kepada Brush/Eraser asal. Slider Saiz turut berubah secara langsung.</li><li>Pilih <b>Brush</b> untuk tambah mask atau <b>Eraser</b> untuk buang lebihan mask. Untuk menggerakkan gambar, <b>tahan Spacebar dan seret</b>; apabila dilepaskan, tool asal kembali secara automatik. Tool <b>Gerak</b> (H) masih boleh dipilih secara kekal. Scroll / dua jari untuk zoom-pan.</li><li>Masukkan warna HEX, pilih swatch, dan laraskan kekuatan warna. Tambah Area untuk bahagian lain. <b>Double-click pada nama layer di senarai kiri</b> untuk rename terus; <b>Enter</b> untuk simpan, <b>Esc</b> untuk batal, atau klik di luar untuk simpan. Nama layer turut tersimpan dalam fail projek. <b>Tarik layer naik/turun</b> untuk susun urutan warna bila kawasan bertindih (atas = depan). Pada telefon, tarik ikon ⠿. Tekan <b>Alt + ↑ / ↓</b> untuk ubah susunan menggunakan keyboard.</li><li><b>Hide / Show layer:</b> Ikon mata di kanan layer menyembunyikan atau menampilkan warna tanpa membuang mask. <b>Lock / Unlock:</b> Ikon mangga mengunci perubahan Polygon, Brush, Eraser, warna, opacity, rename, padam dan drag bagi layer itu. Klik mangga lagi untuk buka. Status tersimpan dalam projek.</li><li>Sistem bermula dengan <b>Scheme 1</b> sahaja. Klik <b>Duplikasi Scheme</b> untuk Scheme 2, 3 dan seterusnya tanpa masking semula. Projek lama yang masih ada Scheme A/B/C akan ditukar kepada nombor; salinan B/C default yang belum diubah dibuang, tetapi kombinasi warna lama yang berbeza dikekalkan.</li><li><b>Unselect Semua:</b> Pilih butang ◌ Unselect Semua di bar tools, lukis polygon kemudian klik titik awal atau Siap Polygon. Semua warna layer di dalam kawasan itu dipadam serentak tanpa perlu memilih layer. Layer yang dikunci dilangkau; tekan Ctrl+Z untuk Undo semua layer tersebut sekali gus.</li><li><b>Copy/Paste Layer antara Option:</b> Pilih layer di Option 1 lalu klik Copy Layer. Tukar kepada Option 2 atau Option 3 dan klik Paste Layer. Nama, warna, kategori produk atau Colour Scheme Only, semua tetapan Material Recolour, opacity, dan mask pada setiap sudut gambar akan disalin sebagai layer baharu yang berasingan. Layer asal tidak berubah.</li><li><b>Colour Scheme Only:</b> Pilih kategori Colour Scheme Only (Tanpa Produk) untuk layer visual seperti Ceiling. Kawasan masih boleh diwarnakan pada gambar dan Export PDF, tetapi tiada pilihan produk dan tidak dipaparkan dalam jadual warna/legend bawah. Kod HEX masih boleh digunakan semasa mewarna.</li><li><b>Duplicate Scheme:</b> Setiap cadangan menggunakan layer dan mask berasingan. Menambah, menduplikasi, membuang, mengubah bentuk atau menamakan layer di Option 2 tidak menjejaskan Option 1 atau Option lain. Duplikasi Scheme menyalin layer sedia ada ke ID dan mask baharu supaya boleh diedit secara bebas.</li><li><b>Setting setiap Scheme:</b> Setiap cadangan kini mempunyai tetapan kemasan berasingan untuk setiap layer (texture, cleanup, highlight, Detail Shadow, Gelap/Cerah Warna, kekuatan warna, dan hide/show). Duplikasi menyalin tetapan awal tetapi perubahan selepas itu tidak menjejaskan Scheme lain. Mask polygon kekal dikongsi supaya tidak perlu pilih kawasan semula.</li><li><b>Material Recolour V1:</b> Pilih layer dan tetapkan Jenis Kemasan sebagai Flat, Preserve Texture atau Metallic Tint. Kawalan Kekalkan Tekstur, Kurangkan Kesan Lama dan Kekalkan Highlight digunakan untuk gambar editor, Before/After serta semua Scheme dalam PDF A3. Clean-up ialah simulasi penurasan imej tanpa AI, bukan pemulihan gambar sebenar. Slider Gelap / Cerah Warna (-100% hingga +100%, asal 0%) hanya mengubah warna cat terpilih, bukan exposure foto asal. Ia disimpan mengikut layer dan turut digunakan dalam PDF. Tetapan disimpan dalam fail .bcsproj bagi setiap layer; projek lama menggunakan Flat secara automatik.</li><li><b>Produk Cat:</b> Di Urus Produk Cat, kategori kini boleh ditambah, dinamakan semula atau dibuang jika tidak digunakan. MultiProof 5000 dipadankan ke Roof Coating. Di Property Area pilih Kategori Permukaan dan Produk Cat pada setiap layer. Pilih siri secara manual supaya projek lama tidak tersalah label. Gunakan <b>Urus Produk Cat</b> untuk tambah/edit/padam siri dan Export/Import katalog JSON bagi staf. Logo rasmi produk digunakan automatik dalam Colour Legend PDF A3. Produk tanpa logo rasmi masih dipaparkan sebagai teks. Logo boleh ditukar dalam Urus Produk Cat. Warna yang dikongsi dua produk akan disenaraikan berasingan. Jika kumpulan warna melebihi ruang footer, sistem jana halaman sambungan.</li><li><b>Simpan Lokal</b> hanya untuk pelayar/peranti semasa. Gunakan <b>Fail Projek</b> untuk menghantar fail kerja kepada staf melalui Google Drive. Staf gunakan <b>Buka → Import Fail Projek</b>.</li><li><b>Rujukan Dokumen:</b> CSBP kekal, tarikh Malaysia dijana automatik, dan staf isi Disediakan Oleh, Nama Sale dan No. Folder. Contoh: CSBP/18/10/26/FAEZI/SHAFIT/10. Rujukan penuh tertera pada PDF dan disimpan dalam fail projek.</li><li><b>Before / After:</b> Tekan butang Before / After pada toolbar untuk membandingkan foto asal (kiri) dengan hasil warna Scheme aktif (kanan). Tekan Kembali ke Editor untuk sambung masking. Perbandingan ialah pratonton sahaja dan tidak mengubah atau menyimpan apa-apa mask baharu.</li><li><b>Export</b> di bahagian atas kanan membuka submenu <b>Export A3</b> dan <b>View PDF</b>. Export A3 menjana dokumen A3 (cover + cadangan) dan membuka pilihan Print / Save as PDF. Susun Gambar A3 membuka Layout Designer untuk drag, resize dan crop gambar serta menggunakan layout sama bagi semua Scheme. View PDF membuka pratonton A3 tanpa dialog cetak automatik; gunakan butang Print / Save as PDF dalam pratonton apabila bersedia.</li></ol><p><b>Shortcut:</b> <span class="shortcut">V</span> Polygon · <span class="shortcut">C</span> Unselect · <span class="shortcut">X</span> Isi Kosong · <span class="shortcut">B</span> Brush · <span class="shortcut">E</span> Eraser · <span class="shortcut">H</span> Gerak · <span class="shortcut">Tekan lama Polygon</span> Buka submenu Polygon / Unselect / Isi Kosong · <span class="shortcut">ALT + Polygon</span> Unselect kawasan · <span class="shortcut">Ctrl + Alt + Polygon</span> Isi kawasan kosong sahaja · <span class="shortcut">Klik luar gambar</span> Titik akan melekat pada tepi gambar · <span class="shortcut">SPACE + Drag</span> Gerak sementara · <span class="shortcut">Alt + Right Drag</span> Saiz Eraser/Brush · <span class="shortcut">Backspace</span> Undur titik Polygon · <span class="shortcut">Ctrl+Z</span> Undo mask · <span class="shortcut">Ctrl+Y / Ctrl+Shift+Z</span> Redo mask.</p><p><b>Had V1:</b> Masking masih manual; pengesanan dinding automatik, akaun staf dan sync automatik akan memerlukan pembangunan cloud.</p>`);
 function isTyping(ev){const e=ev.target;return ['input','textarea','select'].includes(e?.tagName?.toLowerCase())||e?.isContentEditable;}
 function resetTemporaryPan(){if(!spaceHeld)return;spaceHeld=false;syncToolVisuals();updateHint();}
 document.addEventListener('keydown',ev=>{
  if(ev.code==='Space'||ev.key===' '){if(isTyping(ev)||!$('modalLayer').hidden)return;ev.preventDefault();if(!spaceHeld){spaceHeld=true;syncToolVisuals();updateHint();}return;}
  if(isTyping(ev)||!$('modalLayer').hidden)return;
+ if(ev.key==='Shift'&&tool==='polygon'){penShiftHeld=true;updateHint();requestRender();return;}
  // Only intercept Backspace while a Polygon is being drawn. Prevent browser navigation.
  if(ev.key==='Backspace'&&tool==='polygon'&&polygon.length>0&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();stepBackPolygonPoint();return;}
  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'){ev.preventDefault();if(ev.shiftKey)redoMask();else undoMask();return}
@@ -3358,9 +3487,9 @@ document.addEventListener('keydown',ev=>{
  if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
  const key=ev.key.toLowerCase();const t={v:'polygon',c:'polygon',x:'polygon',b:'brush',l:'line',e:'eraser',h:'hand'}[key];if(t){if(key==='v')setPolygonPresetMode('add');else if(key==='c')setPolygonPresetMode('subtract');else if(key==='x')setPolygonPresetMode('add-empty');selectTool(t)}
 });
-document.addEventListener('keyup',ev=>{if(ev.code==='Space'||ev.key===' '){if(!isTyping(ev))ev.preventDefault();resetTemporaryPan();}});
-window.addEventListener('blur',()=>{finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();finishBrushSizeDrag(null);});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();}});
+document.addEventListener('keyup',ev=>{if(ev.key==='Shift'){penShiftHeld=false;updateHint();requestRender();}if(ev.code==='Space'||ev.key===' '){if(!isTyping(ev))ev.preventDefault();resetTemporaryPan();}});
+window.addEventListener('blur',()=>{penShiftHeld=false;finishPenCurveDrag(true);finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();finishBrushSizeDrag(null);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){penShiftHeld=false;finishPenCurveDrag(true);finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();}});
 window.addEventListener('resize',()=>{if(!painting)fitView()});
 // Colour Scheme Studio V3.39: Direct PDF export via bundled html2pdf.js.
 // This script runs INSIDE the existing application closure; View PDF remains unchanged.
@@ -3530,7 +3659,7 @@ const antsCtx=antsCanvas.getContext('2d');
 let antsPhase=0, antsLastFrame=0;
 let polygonJustCompletedUntil=0;
 function clearFinishedPolygonLines(){
- polygon=[];mouseImg=null;
+ penCurveDrag=null;polygon=[];mouseImg=null;
  polygonJustCompletedUntil=performance.now()+300;
  antsCtx.clearRect(0,0,antsCanvas.width,antsCanvas.height);
  updatePolygonControls();updateHint();requestRender();
@@ -3543,9 +3672,7 @@ function paintStudioSelection(){
  if(compareActive||tool!=='polygon'||polygon.length===0||!hasProjectPhoto||!transferLayerModal.hidden||performance.now()<polygonJustCompletedUntil)return;
  const c=antsCtx,z=Math.max(.075,zoom);
  const p=new Path2D();
- p.moveTo(polygon[0].x,polygon[0].y);
- for(let i=1;i<polygon.length;i++)p.lineTo(polygon[i].x,polygon[i].y);
- if(mouseImg)p.lineTo(mouseImg.x,mouseImg.y);
+ tracePolygonPath(p,mouseImg);
  c.lineJoin='round';c.lineCap='butt';c.lineWidth=1.8/z;
  c.setLineDash([]);c.strokeStyle='#111111';c.stroke(p);
  c.strokeStyle='#ffffff';c.setLineDash([5/z,5/z]);
