@@ -3559,9 +3559,20 @@ function bindBuildingInfoFields(){
   show.addEventListener('change',save);subtitle.addEventListener('input',save);name.addEventListener('input',save);
  });
 }
-function pdfProposalRight(number,scheme){
+/* Client Version never injects the stock reference artwork, company logos,
+   product logos, company contact details, prepared-by identity or CSBP ref. */
+let proposalExportMode='bina';
+function neutralProjectText(value){
+ return String(value||'')
+  .replace(/\bbina(?:\s+(?:integrated\s+industries|paint))?\s*(?:sdn\.?\s*bhd\.?)?/gi,'')
+  .replace(/\b(?:www\.)?binapaint(?:onlinestore)?\.(?:com\.my|com)\b/gi,'')
+  .replace(/\bFAEZI\b/gi,'')
+  .replace(/[ \t]{2,}/g,' ').trim().replace(/^[\s|–—.,:;/-]+|[\s|–—.,:;/-]+$/g,'');
+}
+function clientProjectName(name){return neutralProjectText(name)||'PROJECT';}
+function pdfProposalRight(number,scheme,neutral=false){
  const info=normalizeBuildingInfo(scheme?.buildingInfo);
- const subtitle=info.subtitle.trim(),name=info.name.trim();
+ const subtitle=neutral?neutralProjectText(info.subtitle):info.subtitle.trim(),name=neutral?neutralProjectText(info.name):info.name.trim();
  if(!info.show||(!subtitle&&!name))return `<div class="pdf-right"><span>CADANGAN ${number}</span></div>`;
  return `<div class="pdf-right"><span class="pdf-building-panel"><strong class="pdf-building-proposal">CADANGAN ${number}</strong><span class="pdf-building-divider"></span>${subtitle?`<small class="pdf-building-subtitle">${escapeText(subtitle.toUpperCase())}</small>`:''}${name?`<strong class="pdf-building-name${name.length>38?' is-long':''}">${escapeText(name.toUpperCase())}</strong>`:''}</span></div>`;
 }
@@ -3576,11 +3587,21 @@ function proposalOptions(){
  <div class="field"><label>Nama Sale</label><strong>${escapeText(proposalMeta.salesName||'Belum dipilih')}</strong></div>
  <div class="field"><label>No. Rujukan</label><strong>${escapeText(proposalMeta.folderNumber)}</strong></div>
  <div class="field" style="grid-column:1/-1"><label>Rujukan Dokumen</label><strong style="color:#163a56;overflow-wrap:anywhere">${escapeText(proposalMeta.documentRef)}</strong></div></div>
+ <div class="field" id="pdfExportModeGroup" style="border:1px solid #cbd9e4;background:#f5f9fc;padding:12px;border-radius:9px"><label style="font-weight:700;display:block;margin-bottom:7px">Versi PDF</label><div style="display:flex;flex-wrap:wrap;gap:14px"><label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="pdfExportMode" value="bina" ${proposalExportMode==='bina'?'checked':''}/> Bina Version</label><label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="pdfExportMode" value="client" ${proposalExportMode==='client'?'checked':''}/> Client Version (Tanpa Branding Bina)</label></div><p class="tiny" id="pdfExportModeInfo" style="margin:7px 0 0">Pilih versi sebelum export.</p></div>
  <div class="field"><label>Cadangan untuk dimasukkan</label><div class="proposal-schemes" id="pdfSchemeSelection">${schemes.map(s=>`<label><input type="checkbox" value="${escapeText(s.id)}" checked/> ${escapeText(s.name)}</label>`).join('')}</div></div>
  <div class="field"><label>Building / Area Information</label><p class="tiny" style="margin:0 0 6px">Optional · Tetapkan nama bangunan, blok, tingkat, fasad atau kawasan bagi setiap Scheme. Tajuk Project kekal sama.</p><div id="pdfBuildingInfo">${buildingInfoFields()}</div></div>
  <div class="field"><label>Gambar / Sudut mengikut Option</label><div>${list}</div></div>
  <button class="btn primary block" id="buildProposalA3" style="margin-top:12px">⬇ Export Proposal A3 (PDF)</button><div id="pdfProgress" class="tiny" style="margin-top:8px"></div>`);
  bindBuildingInfoFields();
+ const updateExportModeInfo=()=>{
+  const mode=$('pdfExportModeGroup').querySelector('input[name="pdfExportMode"]:checked')?.value||'bina';
+  proposalExportMode=mode;
+  $('pdfExportModeInfo').textContent=mode==='client'
+   ?'Semua halaman neutral: cover baharu, tiada logo Bina, product logo, alamat, kontak, nama penyedia atau rujukan CSBP. Gambar dan kod warna dikekalkan.'
+   :'Versi rasmi dengan cover, logo, maklumat dan rujukan sedia ada.';
+ };
+ $('pdfExportModeGroup').querySelectorAll('input[name="pdfExportMode"]').forEach(input=>input.addEventListener('change',updateExportModeInfo));
+ updateExportModeInfo();
 }
 const exportMenuWrap=$('exportMenuWrap'),exportMenuBtn=$('exportMenuBtn'),exportSubmenu=$('exportSubmenu');
 function toggleExportMenu(force){
@@ -3606,7 +3627,7 @@ $('viewPdfBtn').onclick=async()=>{if(!hasProjectPhoto)return toast('Upload gamba
  const button=$('viewPdfBtn');button.disabled=true;button.textContent='◉ Menjana Preview...';
  try{
   syncActiveView();
-  const html=await buildA3Html(name,meta,chosen,null,false);
+  const html=await buildA3Html(name,meta,chosen,null,false,proposalExportMode);
   tab.document.open();tab.document.write(html);tab.document.close();
   toast('Pratonton A3 dibuka dalam tab baharu.');
  }catch(err){tab.document.body.textContent='Gagal membuka pratonton A3: '+err.message;toast('View PDF gagal: '+err.message);}
@@ -3691,6 +3712,16 @@ function coverHtml(name,meta,cover){
  const asset=new URL('assets/cover-reference.webp',window.location.href).href;
  return `<section class="page reference-static-cover"><img class="reference-static-cover-image" src="${asset}" alt="Bina Paint Colour Scheme Proposal"/><div class="reference-static-cover-project">${escapeText((name||'PROJEK BAHARU').toUpperCase())}</div></section>`;
 }
+function neutralCoverHtml(name){
+ const project=escapeText(clientProjectName(name).toUpperCase());
+ return '<section class="page client-neutral-cover">'+
+ '<div class="client-cover-left"><div class="client-cover-eyebrow">PROJECT PRESENTATION</div>'+
+ '<div class="client-cover-title">COLOUR<br>SCHEME<br>PROPOSAL</div>'+
+ '<div class="client-cover-rule"></div><div class="client-cover-support">COLOUR &amp; SURFACE FINISHING</div></div>'+
+ '<div class="client-cover-right"><div class="client-cover-art"><span></span><span></span><span></span></div>'+
+ '<div class="client-cover-project-label">PROJECT</div><div class="client-cover-project-name">'+project+'</div>'+
+ '<div class="client-cover-bottom">DESIGN PROPOSAL &nbsp; / &nbsp; A3 LANDSCAPE</div></div></section>';
+}
 function legendTitle(c){const code=String(c.code||'').trim();const rawName=String(c.name||'').trim();const name=rawName&&rawName.toUpperCase()!=='CUSTOM COLOUR'?rawName:'';if(code&&name)return `${code} ${name}`.toUpperCase();if(code)return code.toUpperCase();if(name)return name.toUpperCase();return /^#[0-9A-F]{6}$/i.test(c.hex||'')?'HEX '+String(c.hex).toUpperCase():'';}
 function pageMontage(photos,scheme){const selectedViews=schemeViews(scheme);if(selectedViews.length){const map=new Map(selectedViews.map((v,i)=>[v.id,photos[i]]));return renderA3FreeFrames(map,scheme);}const n=photos.length;
  if(n===1)return `<div class="montage solo"><img src="${photos[0]}"/></div>`;
@@ -3718,20 +3749,20 @@ function specSwatchLayout(groups, continuation){
   size=Math.max(10,size);
   return{size,groups:columns.map((n,i)=>({columns:n,basis:Number((n*size+Math.max(0,n-1)*1.1+4.2+copyWidths[i]).toFixed(2))}))};
 }
-function productLegendCard(group,layout){
+function productLegendCard(group,layout,neutral=false){
  const shown=group.entries.slice(0,5);
  const swatches=shown.map((c,i)=>`<div class="spec-swatch" style="background:${c.hex};${c.image?'background-image:url('+c.image+');background-size:cover;background-position:center;':''}"><small style="color:${c.image?'#fff':isDark(c.hex)?'#fff':'#263442'};${c.image?'text-shadow:0 1px 2px #000;':''}">${i+1}</small></div>`).join('');
- const rows=shown.map((c,i)=>`<div class="spec-line"><strong>${i+1}.</strong> ${escapeText(legendTitle(c))}<span> · ${escapeText(c.description)}</span></div>`).join('');
- return `<div class="spec-group" style="flex-basis:${layout.basis}mm"><div class="spec-category">${escapeText(group.categoryLabel).toUpperCase()}</div><div class="spec-main"><div class="spec-swatches" style="grid-template-columns:repeat(${layout.columns},var(--spec-swatch-size))">${swatches}</div><div class="spec-copy"><div class="spec-product">${logoImg(paintProducts.find(p=>p.id===group.productId)||{id:group.productId,name:group.productName})}</div><div class="spec-lines">${rows}</div></div></div></div>`;
+ const rows=shown.map((c,i)=>`<div class="spec-line"><strong>${i+1}.</strong> ${escapeText(neutral?neutralProjectText(legendTitle(c)):legendTitle(c))}<span> · ${escapeText(neutral?neutralProjectText(c.description):c.description)}</span></div>`).join('');
+ return `<div class="spec-group" style="flex-basis:${layout.basis}mm"><div class="spec-category">${escapeText(neutral?neutralProjectText(group.categoryLabel):group.categoryLabel).toUpperCase()}</div><div class="spec-main"><div class="spec-swatches" style="grid-template-columns:repeat(${layout.columns},var(--spec-swatch-size))">${swatches}</div><div class="spec-copy"><div class="spec-product">${neutral?'<span class="product-logo-text">SURFACE FINISH</span>':logoImg(paintProducts.find(p=>p.id===group.productId)||{id:group.productId,name:group.productName})}</div><div class="spec-lines">${rows}</div></div></div></div>`;
 }
-function proposalSchemePage(name,meta,number,photos,legend,scheme){
+function proposalSchemePage(name,meta,number,photos,legend,scheme,neutral=false){
  const showGroups=legend.groups.slice(0,3);
  const continuation=legend.groups.length>3||legend.groups.some(g=>g.entries.length>5);
  const swatchLayout=specSwatchLayout(showGroups,continuation);
-  const spec=showGroups.length?showGroups.map((g,i)=>productLegendCard(g,swatchLayout.groups[i])).join(''):'<div class="no-colors">Tiada warna produk untuk disenaraikan.</div>';
- return `<section class="page proposal-page"><header class="pdf-header"><div class="pdf-brand"><img src="${DEFAULT_PROPOSAL_LOGO}"/></div><div class="pdf-project">${escapeText(name.toUpperCase())}</div>${pdfProposalRight(number,scheme)}<img class="proposal-accent-logo" src="${PROPOSAL_ACCENT_LOGO}" alt="Accent Logo"/></header><div class="proposal-photos">${pageMontage(photos,scheme)}</div><footer class="pdf-footer"><div class="legend spec-legend"><div class="spec-groups ${showGroups.length===1?'is-single':''}" style="--spec-swatch-size:${swatchLayout.size}mm">${spec}</div>${continuation?'<div class="spec-continued">Senarai warna lengkap pada halaman sambungan</div>':''}</div><div class="approval"><div class="approval-heading">DISAHKAN OLEH</div><div class="approval-sign-area"><div class="approval-sign-line"></div><span class="approval-sign-label">Tandatangan / Cop</span></div><div class="approval-date-row"><span>Tarikh</span><span class="approval-date-line"></span></div></div></footer><div class="pdf-bottom"><span>The color shown is not at 100%. Colour shown are printing approximations as modern printing techniques allow. Please refer to color card or applied sample.</span><span>${escapeText(meta.documentRef||'')}</span></div></section>`;
+  const spec=showGroups.length?showGroups.map((g,i)=>productLegendCard(g,swatchLayout.groups[i],neutral)).join(''):'<div class="no-colors">Tiada warna produk untuk disenaraikan.</div>';
+ return `<section class="page proposal-page"><header class="pdf-header"><div class="pdf-brand">${neutral?'':`<img src="${DEFAULT_PROPOSAL_LOGO}"/>`}</div><div class="pdf-project">${escapeText((neutral?clientProjectName(name):name).toUpperCase())}</div>${pdfProposalRight(number,scheme,neutral)}${neutral?'':`<img class="proposal-accent-logo" src="${PROPOSAL_ACCENT_LOGO}" alt="Accent Logo"/>`}</header><div class="proposal-photos">${pageMontage(photos,scheme)}</div><footer class="pdf-footer"><div class="legend spec-legend"><div class="spec-groups ${showGroups.length===1?'is-single':''}" style="--spec-swatch-size:${swatchLayout.size}mm">${spec}</div>${continuation?'<div class="spec-continued">Senarai warna lengkap pada halaman sambungan</div>':''}</div><div class="approval"><div class="approval-heading">DISAHKAN OLEH</div><div class="approval-sign-area"><div class="approval-sign-line"></div><span class="approval-sign-label">Tandatangan / Cop</span></div><div class="approval-date-row"><span>Tarikh</span><span class="approval-date-line"></span></div></div></footer><div class="pdf-bottom"><span>The color shown is not at 100%. Colour shown are printing approximations as modern printing techniques allow. Please refer to color card or applied sample.</span><span>${neutral?'':escapeText(meta.documentRef||'')}</span></div></section>`;
 }
-function colorAppendices(name,meta,num,legend,scheme){
+function colorAppendices(name,meta,num,legend,scheme,neutral=false){
  const needsAppendix=legend.groups.length>3||legend.groups.some(g=>g.entries.length>5);
  if(!needsAppendix)return [];
  const pages=[];
@@ -3749,12 +3780,13 @@ function colorAppendices(name,meta,num,legend,scheme){
  }
  if(bucket.length)pageSections.push(bucket);
  for(let i=0;i<pageSections.length;i++){
-  const part=pageSections[i],cards=part.map(g=>`<div class="spec-append-group"><div class="spec-append-heading">${escapeText(g.categoryLabel).toUpperCase()} <span class="spec-append-brand">${logoImg(paintProducts.find(p=>p.id===g.productId)||{id:g.productId,name:g.productName})}</span></div><div class="spec-append-grid">${g.entries.map((c,j)=>`<div class="spec-append-item"><div class="spec-append-chip" style="background:${c.hex};${c.image?'background-image:url('+c.image+');background-size:cover;':''}">${g.offset+j+1}</div><div><strong>${escapeText(legendTitle(c))}</strong><small>${escapeText(c.description)}</small></div></div>`).join('')}</div></div>`).join('');
-  pages.push(`<section class="page color-appendix"><header class="pdf-header"><div class="pdf-brand"><img src="${DEFAULT_PROPOSAL_LOGO}"/></div><div class="pdf-project">${escapeText(name.toUpperCase())}</div>${pdfProposalRight(num,scheme)}<img class="proposal-accent-logo" src="${PROPOSAL_ACCENT_LOGO}" alt="Accent Logo"/></header><div class="appendix-main spec-appendix-main"><div class="appendix-top"><h2>COLOUR SPECIFICATION</h2><span>Sambungan ${i+1}</span></div>${cards}</div><div class="pdf-bottom"><span>The color shown is not at 100%. Colour shown are printing approximations as modern printing techniques allow. Please refer to color card or applied sample.</span><span>${escapeText(meta.documentRef||'')}</span></div></section>`);
+  const part=pageSections[i],cards=part.map(g=>`<div class="spec-append-group"><div class="spec-append-heading">${escapeText(neutral?neutralProjectText(g.categoryLabel):g.categoryLabel).toUpperCase()} <span class="spec-append-brand">${neutral?'':logoImg(paintProducts.find(p=>p.id===g.productId)||{id:g.productId,name:g.productName})}</span></div><div class="spec-append-grid">${g.entries.map((c,j)=>`<div class="spec-append-item"><div class="spec-append-chip" style="background:${c.hex};${c.image?'background-image:url('+c.image+');background-size:cover;':''}">${g.offset+j+1}</div><div><strong>${escapeText(neutral?neutralProjectText(legendTitle(c)):legendTitle(c))}</strong><small>${escapeText(neutral?neutralProjectText(c.description):c.description)}</small></div></div>`).join('')}</div></div>`).join('');
+  pages.push(`<section class="page color-appendix"><header class="pdf-header"><div class="pdf-brand">${neutral?'':`<img src="${DEFAULT_PROPOSAL_LOGO}"/>`}</div><div class="pdf-project">${escapeText((neutral?clientProjectName(name):name).toUpperCase())}</div>${pdfProposalRight(num,scheme,neutral)}${neutral?'':`<img class="proposal-accent-logo" src="${PROPOSAL_ACCENT_LOGO}" alt="Accent Logo"/>`}</header><div class="appendix-main spec-appendix-main"><div class="appendix-top"><h2>COLOUR SPECIFICATION</h2><span>Sambungan ${i+1}</span></div>${cards}</div><div class="pdf-bottom"><span>The color shown is not at 100%. Colour shown are printing approximations as modern printing techniques allow. Please refer to color card or applied sample.</span><span>${neutral?'':escapeText(meta.documentRef||'')}</span></div></section>`);
  }
  return pages;
 }
-async function buildA3Html(name,meta,ids,onProgress,autoPrint=true){
+async function buildA3Html(name,meta,ids,onProgress,autoPrint=true,mode='bina'){
+ const neutral=mode==='client';
  const sections=[],total=ids.length;
  let coverPhoto=null;
  for(let s=0;s<ids.length;s++){
@@ -3763,10 +3795,10 @@ async function buildA3Html(name,meta,ids,onProgress,autoPrint=true){
   const selectedViews=schemeViews(scheme);
   for(let i=0;i<selectedViews.length;i++){onProgress?.(`Menjana ${scheme.name}: gambar ${i+1}/${selectedViews.length}`);const img=await renderViewForScheme(selectedViews[i],scheme);pictures.push(img.photo);for(const [aid,val] of Object.entries(img.usageByArea||{}))usageByArea[aid]=(usageByArea[aid]||0)+val;}
   if(!coverPhoto)coverPhoto=pictures[0];
-  const legend=proposalLegend(scheme,usageByArea);sections.push(proposalSchemePage(name,meta,s+1,pictures,legend,scheme));sections.push(...colorAppendices(name,meta,s+1,legend,scheme));
+  const legend=proposalLegend(scheme,usageByArea);sections.push(proposalSchemePage(name,meta,s+1,pictures,legend,scheme,neutral));sections.push(...colorAppendices(name,meta,s+1,legend,scheme,neutral));
  }
- const previewToolbar=autoPrint?'':`<div class="pdf-preview-tools"><strong>Pratonton Proposal A3 · ${escapeText(name)}</strong><span>A3 · Landscape · ${1+sections.length} halaman</span><button onclick="window.print()">Print / Save as PDF</button></div>`;
- return `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"/><title>${escapeText(name)} · Proposal A3</title><style>
+ const previewToolbar=autoPrint?'':`<div class="pdf-preview-tools"><strong>Pratonton Proposal A3 · ${escapeText(neutral?clientProjectName(name):name)}</strong><span>A3 · Landscape · ${1+sections.length} halaman</span><button onclick="window.print()">Print / Save as PDF</button></div>`;
+ return `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"/><title>${escapeText(neutral?clientProjectName(name):name)} · Proposal A3</title><style>
  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700&display=swap');
  @page{size:A3 landscape;margin:0}
  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#e5e8eb;font-family:'Inter','Aptos','Segoe UI',Arial,sans-serif;color:#1a2e40;font-weight:400}
@@ -3825,6 +3857,21 @@ async function buildA3Html(name,meta,ids,onProgress,autoPrint=true){
 .reference-cover-project strong{font-family:'Inter','Aptos',sans-serif;font-size:16pt;line-height:1.2;font-style:italic;font-weight:500;letter-spacing:.7px;overflow-wrap:anywhere}
 .reference-cover-project small{font-size:8pt;color:#4b5660;overflow-wrap:anywhere}
 
+/* Clean client-facing cover; does not depend on the official logo/contact artwork. */
+.client-neutral-cover{background:#f6f7f9!important;color:#25323b;display:grid;grid-template-columns:47% 53%;font-family:'Inter','Aptos',Arial,sans-serif}
+.client-cover-left{background:#273b48;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:31mm 19mm 29mm 25mm}
+.client-cover-eyebrow{font-size:10pt;letter-spacing:3px;font-weight:600;color:#bcd1de;margin-bottom:14mm}
+.client-cover-title{font-family:'Montserrat','Inter',Arial,sans-serif;font-size:42pt;font-weight:700;line-height:1.18;letter-spacing:-.6px}
+.client-cover-rule{width:38mm;height:2mm;background:#9baab3;margin:13mm 0 10mm}
+.client-cover-support{font-size:10pt;letter-spacing:1.7px;color:#cbd7de}
+.client-cover-right{position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:34mm 23mm 32mm;background:#eef1f4}
+.client-cover-art{position:absolute;left:18mm;right:17mm;top:28mm;height:119mm;display:flex;gap:7mm;transform:skew(-12deg)}
+.client-cover-art span{flex:1;background:#d2dce2;border-radius:3mm}
+.client-cover-art span:nth-child(2){background:#afc0cb;transform:translateY(17mm)}
+.client-cover-art span:nth-child(3){background:#7f98a7;transform:translateY(35mm)}
+.client-cover-project-label{font:600 10pt 'Inter',Arial,sans-serif;color:#758996;letter-spacing:2px;margin-bottom:5mm;position:relative}
+.client-cover-project-name{font:700 21pt 'Montserrat','Inter',Arial,sans-serif;color:#253b4a;line-height:1.28;overflow-wrap:anywhere;position:relative}
+.client-cover-bottom{font:600 8pt 'Inter',Arial,sans-serif;letter-spacing:1.4px;color:#81929e;position:relative;margin-top:15mm}
 /* Reference cover is the user's exact flat artwork; ONLY project name is dynamic. */
 .reference-static-cover{background:#fff!important;position:relative!important;display:block!important;color:#111!important}
 .reference-static-cover-image{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
@@ -3852,7 +3899,7 @@ async function buildA3Html(name,meta,ids,onProgress,autoPrint=true){
 .product-manager-row{flex-wrap:wrap}
 @media(max-width:850px){.product-manager-brand{max-width:100%;width:100%;justify-content:flex-start}.product-manager-brand .product-logo-img{height:25px}}
 
-</style></head><body>${previewToolbar}${coverHtml(name,meta,coverPhoto||views[0].photo)}${sections.join('')}
+</style></head><body>${previewToolbar}${neutral?neutralCoverHtml(name):coverHtml(name,meta,coverPhoto||views[0].photo)}${sections.join('')}
  ${autoPrint?`<script>window.addEventListener('load',async function(){await Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;})));await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1800))]);setTimeout(()=>window.print(),450);});<\/script>`:''}</body></html>`;
 }
 
@@ -4133,16 +4180,18 @@ proposalOptions=function proposalOptionsWithDirectPdf(){
   syncStudioProjectBar();
   const progress=$('pdfProgress');
   const ids=[...$('pdfSchemeSelection').querySelectorAll('input:checked')].map(el=>el.value);
+  const mode=$('pdfExportModeGroup')?.querySelector('input[name="pdfExportMode"]:checked')?.value==='client'?'client':'bina';
+  proposalExportMode=mode;
   if(!ids.length)return toast('Pilih sekurang-kurangnya satu cadangan.');
-  if(!proposalMeta.salesName){toast('Pilih Nama Sale di bahagian Project atas dahulu.');return;}
+  if(mode!=='client'&&!proposalMeta.salesName){toast('Pilih Nama Sale di bahagian Project atas dahulu.');return;}
   const name=$('projectName').value.trim()||'Projek Baharu';
   const p=makeProposalMeta(proposalMeta);
   proposalMeta=p;setDirty();btn.disabled=true;btn.textContent='Menjana PDF...';
   progress.textContent='Menyediakan gambar dan layout A3...';
   try{
    syncActiveView();
-   await downloadProposalA3DirectV339(name,p,ids,message=>{if(progress)progress.textContent=message;});
-   lastProposalSelection={ids:[...ids]};
+   await downloadProposalA3DirectV339(name,p,ids,message=>{if(progress)progress.textContent=message;},mode);
+   lastProposalSelection={ids:[...ids],mode};
    progress.textContent='PDF berjaya dijana dan muat turun telah dimulakan.';
    toast('PDF A3 berjaya dijana. Semak Downloads.');
   }catch(err){
@@ -4204,7 +4253,8 @@ function downloadPdfBlobV339(blob, fileName) {
   setTimeout(() => { URL.revokeObjectURL(url); }, 180000);
 }
 
-function proposalPdfFileName(name, meta) {
+function proposalPdfFileName(name, meta, mode='bina') {
+    if(mode==='client')return 'Colour Scheme Proposal - '+clientProjectName(name).replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').slice(0,75)+'.pdf';
     const safe = value => String(value ?? '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/g, '');
     const ref = safe(meta.folderNumber) || '01';
     const year = /^\d{4}-/.test(meta.date || '') ? meta.date.slice(2, 4) : getProposalMYDate().iso.slice(2, 4);
@@ -4212,9 +4262,9 @@ function proposalPdfFileName(name, meta) {
     return `${ref}. CSBP${year} ${title}.pdf`;
 }
 
-async function downloadProposalA3DirectV339(name, meta, ids, onProgress) {
+async function downloadProposalA3DirectV339(name, meta, ids, onProgress, mode='bina') {
   onProgress?.('Menjana kandungan halaman A3...');
-  const proposalHtml = await buildA3Html(name, meta, ids, onProgress, false);
+  const proposalHtml = await buildA3Html(name, meta, ids, onProgress, false, mode);
   const frame = document.createElement('iframe');
   frame.setAttribute('title', 'Penjana PDF A3 sementara');
   frame.setAttribute('aria-hidden', 'true');
@@ -4270,7 +4320,7 @@ async function downloadProposalA3DirectV339(name, meta, ids, onProgress) {
       pdf.addImage(jpeg, 'JPEG', 0, 0, 420, 297, undefined, 'FAST');
     }
     const pdfBlob = pdf.output('blob');
-    const fileName = proposalPdfFileName(name, meta);
+    const fileName = proposalPdfFileName(name, meta, mode);
     downloadPdfBlobV339(pdfBlob, fileName);
     onProgress?.(`Siap: ${pages.length} halaman PDF A3.`);
   } finally {
