@@ -1382,7 +1382,21 @@ function polygonToPoints(){
  }
  return result;
 }
+function endTemporaryPenMode(){
+ penShiftHeld=false;
+ // Preserve the curve INTO the last point, but remove its outgoing
+ // Bezier handle so the next segment is a genuine straight line.
+ const last=polygon[polygon.length-1];
+ if(tool==='polygon'&&last?.out)delete last.out;
+ if(penCurveDrag)penCurveDrag.shiftEnded=true;
+ updateHint();requestRender();
+}
 function addPolygonPointWithPen(ev,pt){
+ // Defensive fallback for a missed keyup (e.g. window focus changed).
+ if(!ev.shiftKey&&tool==='polygon'&&polygon.length){
+  const last=polygon[polygon.length-1];
+  if(last.out)delete last.out;
+ }
  const count=polygon.length;
  handlePolygonPoint(ev,pt);
  if(ev.pointerType==='touch'||tool!=='polygon'||polygon.length!==count+1)return;
@@ -1392,7 +1406,7 @@ function addPolygonPointWithPen(ev,pt){
 // Pointer movement changes only the active Bezier point and never changes tools permanently.
 function updatePenCurveDrag(ev,map){
  const drag=penCurveDrag;
- if(!drag||drag.pointerId!==ev.pointerId)return false;
+ if(!drag||drag.pointerId!==ev.pointerId||drag.shiftEnded)return false;
  if(!drag.enabled&&ev.shiftKey)drag.enabled=true;
  if(!drag.enabled)return false;
  const anchor=polygon[drag.index];
@@ -3487,9 +3501,9 @@ document.addEventListener('keydown',ev=>{
  if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
  const key=ev.key.toLowerCase();const t={v:'polygon',c:'polygon',x:'polygon',b:'brush',l:'line',e:'eraser',h:'hand'}[key];if(t){if(key==='v')setPolygonPresetMode('add');else if(key==='c')setPolygonPresetMode('subtract');else if(key==='x')setPolygonPresetMode('add-empty');selectTool(t)}
 });
-document.addEventListener('keyup',ev=>{if(ev.key==='Shift'){penShiftHeld=false;updateHint();requestRender();}if(ev.code==='Space'||ev.key===' '){if(!isTyping(ev))ev.preventDefault();resetTemporaryPan();}});
-window.addEventListener('blur',()=>{penShiftHeld=false;finishPenCurveDrag(true);finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();finishBrushSizeDrag(null);});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){penShiftHeld=false;finishPenCurveDrag(true);finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();}});
+document.addEventListener('keyup',ev=>{if(ev.key==='Shift'){endTemporaryPenMode();}if(ev.code==='Space'||ev.key===' '){if(!isTyping(ev))ev.preventDefault();resetTemporaryPan();}});
+window.addEventListener('blur',()=>{endTemporaryPenMode();finishPenCurveDrag(true);finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();finishBrushSizeDrag(null);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){endTemporaryPenMode();finishPenCurveDrag(true);finishBrushStroke(false);clearTouchPolygonPress();activePointers.clear();pinch=null;touchGestureMulti=false;resetTemporaryPan();}});
 window.addEventListener('resize',()=>{if(!painting)fitView()});
 // Colour Scheme Studio V3.39: Direct PDF export via bundled html2pdf.js.
 // This script runs INSIDE the existing application closure; View PDF remains unchanged.
