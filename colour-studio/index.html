@@ -281,7 +281,12 @@
  <div class="line"><label for="photoExposure">☀ Exposure Gambar</label><output id="photoExposureVal">0.00 EV · Asal</output></div>
  <input id="photoExposure" type="range" min="-100" max="100" step="5" value="0" style="width:100%;accent-color:var(--blue)" title="Laraskan pencahayaan foto untuk sudut ini (bukan warna cat). Double-click untuk reset ke 0 EV." disabled/>
  <div class="tiny" style="margin-top:5px;color:var(--muted)">Pencahayaan foto sahaja · -2 hingga +2 EV · Double-click untuk reset.</div>
- </div><div class="secttitle" style="margin-top:14px">Sudut Bangunan</div><div id="viewList" class="view-list"></div><button class="btn block" id="addViewBtn" style="margin-top:7px">＋ Tambah Sudut / Gambar</button><input id="extraViewFile" type="file" accept="image/*" hidden/></section>
+ </div><div class="secttitle" style="margin-top:14px">Sudut Bangunan</div><div id="viewList" class="view-list"></div><button class="btn block" id="addViewBtn" style="margin-top:7px">＋ Tambah Sudut / Gambar</button><input id="extraViewFile" type="file" accept="image/*" hidden/>
+<div id="syncAllViewsPanel" style="margin-top:12px;padding:11px 10px;border:1px solid #d2e0e9;border-radius:9px;background:#f5f9fc">
+ <div style="font-size:11px;font-weight:800;letter-spacing:.35px;color:#294961;margin-bottom:8px">MODE SYNC LAYER</div>
+ <button id="syncAllViewsBtn" type="button" class="btn block" aria-pressed="false" style="width:100%;font-weight:700" title="Selaraskan style semua layer ke setiap gambar dalam Scheme aktif">⇄ Sync Semua Gambar · OFF</button>
+ <div id="syncAllViewsStatus" class="tiny" style="margin-top:7px;line-height:1.45;color:#567184">OFF · Tetapan tekstur dan opacity setiap sudut boleh berbeza. Mask lukisan kekal berasingan.</div>
+</div></section>
    <section class="section"><div class="secttitle">02 · Colour Scheme</div><div class="scheme-list" id="schemeList"></div><button class="btn block" style="margin-top:9px" id="addScheme">＋ Duplikasi Scheme</button></section>
    <section class="section" style="flex:1"><div class="secttitle">03 · Kawasan / Layer</div><div class="split" id="layerCopyPasteActions" style="margin:0 0 11px;gap:7px"><button class="btn wide" id="copySelectedArea" type="button" title="Copy layer terpilih untuk paste ke Option lain">⧉ Copy Layer</button><button class="btn wide" id="pasteCopiedArea" type="button" disabled title="Paste layer yang disalin ke Option aktif">▣ Paste Layer</button></div><div id="layerClipboardNote" class="tiny" hidden aria-live="polite" style="margin:-3px 0 10px;color:#446178;line-height:1.4"></div><div id="layerStyleCopyPasteActions" style="margin:0 0 10px;display:flex;flex-direction:column;gap:7px"><button class="btn wide" id="copySelectedStyle" type="button" disabled title="Salin produk, kategori, Material Recolour dan kekuatan warna sahaja">⧉ Copy Style</button><div class="split" style="gap:7px"><button class="btn wide" id="pasteSelectedStyle" type="button" disabled title="Tampal Material Recolour dan kekuatan warna pada gambar aktif sahaja; produk dan kategori dikongsi mengikut layer">▣ Paste This Image</button><button class="btn wide" id="pasteAllImagesStyle" type="button" disabled title="Tampal style pada layer terpilih untuk semua gambar dalam Option aktif, tanpa menukar warna atau mask">▣ Paste All Images</button></div></div><div id="layerStyleClipboardNote" class="tiny" hidden aria-live="polite" style="margin:-3px 0 10px;color:#446178;line-height:1.4"></div><div class="area-list" id="areaList"></div><div class="split" style="margin-top:7px"><button class="btn wide primary" id="addArea">＋ Tambah Area</button><button class="btn wide" id="duplicateSelectedArea" title="Duplicate layer dalam option semasa">⧉ Duplicate</button></div></section>
   </aside>
@@ -705,7 +710,7 @@ function copyLayerArea(src,newId=makeId(),style=schemeLayerStyle(src)){
 function duplicateSchemeWithLayers(base){
  syncActiveView();
  const number=schemes.length+1;
- const next={id:makeId(),name:'Scheme '+number,buildingInfo:normalizeBuildingInfo(base?.buildingInfo),colors:{},paletteRefs:{},layerStyles:{},layerIds:[],viewIds:[...schemeViewIds(base)],a3Frames:currentA3Frames(base).map(f=>({...f}))};
+ const next={id:makeId(),name:'Scheme '+number,syncAllViews:base?.syncAllViews===true,buildingInfo:normalizeBuildingInfo(base?.buildingInfo),colors:{},paletteRefs:{},layerStyles:{},layerIds:[],viewIds:[...schemeViewIds(base)],a3Frames:currentA3Frames(base).map(f=>({...f}))};
  let newSelected=null;
  for(const src of schemeAreas(base)){
   const style=cloneSchemeLayerStyle(src,base),clone=copyLayerArea(src,makeId(),style);
@@ -1094,6 +1099,7 @@ function cloneSchemeLayerStyle(area,scheme=currentScheme()){
 function appearanceForView(area,scheme=currentScheme(),viewId=activeViewId){
  const base=schemeLayerStyle(area,scheme);
  const view=views.find(v=>v.id===viewId);
+ if(scheme.syncAllViews===true)return base;
  if(!view)return base;
  view.layerAppearance ||= {};
  view.layerAppearance[scheme.id] ||= {};
@@ -1115,6 +1121,7 @@ function schemeAreaOpacity(area,scheme=currentScheme(),viewId=activeViewId){retu
 function materialForView(area,scheme=currentScheme(),viewId=activeViewId){
  const base=schemeLayerStyle(area,scheme).material;
  const view=views.find(v=>v.id===viewId);
+ if(scheme.syncAllViews===true)return base;
  if(!view)return base;
  view.materialRecolour ||= {};
  view.materialRecolour[scheme.id] ||= {};
@@ -1122,6 +1129,67 @@ function materialForView(area,scheme=currentScheme(),viewId=activeViewId){
  if(!scoped[area.id]||Number(scoped[area.id].textureScaleVersion)!==2)scoped[area.id]=normalMaterial(scoped[area.id]||base);
  return scoped[area.id];
 }
+/* Sync mode is scoped to ONE Colour Scheme. It shares material/preset/opacity/
+   visibility, never photo content, polygon masks, photo exposure or other schemes.
+   Source = the currently selected photo when the mode is enabled. */
+function syncLayerStylesToViews(scheme){
+ const linked=schemeViews(scheme);
+ for(const area of schemeAreas(scheme)){
+  const base=schemeLayerStyle(area,scheme);
+  const raw=normalMaterial(base.material);
+  const opacity=Math.max(0,Math.min(1,Number.isFinite(base.opacity)?base.opacity:.95));
+  const visible=base.visible!==false;
+  for(const view of linked){
+   view.materialRecolour ||= {};
+   view.materialRecolour[scheme.id] ||= {};
+   view.materialRecolour[scheme.id][area.id]={...raw};
+   view.layerAppearance ||= {};
+   view.layerAppearance[scheme.id] ||= {};
+   view.layerAppearance[scheme.id][area.id]={opacity,visible};
+  }
+ }
+}
+function setSyncAllViews(enabled){
+ if(!hasProjectPhoto||viewSwitching||historyBusy||layerPasteBusy)return;
+ const scheme=currentScheme();
+ if(!scheme||scheme.syncAllViews===enabled)return;
+ if(enabled){
+  // Capture every layer from the active photo BEFORE enabling shared getters.
+  for(const area of schemeAreas(scheme)){
+   const material={...normalMaterial(materialForView(area,scheme,activeViewId))};
+   const appearance=appearanceForView(area,scheme,activeViewId);
+   const style=schemeLayerStyle(area,scheme);
+   style.material=material;style.opacity=appearance.opacity;style.visible=appearance.visible;
+  }
+  syncLayerStylesToViews(scheme);
+  scheme.syncAllViews=true;
+ }else{
+  // Everyone keeps the last shared settings; only future edits become separate.
+  syncLayerStylesToViews(scheme);
+  scheme.syncAllViews=false;
+ }
+ for(const area of schemeAreas(scheme))area.dirty=true;
+ setDirty();invalidateAll();refreshUI();
+ toast(enabled?'Mode Sync ON: semua gambar dalam '+scheme.name+' menggunakan tetapan layer yang sama.':'Mode Sync OFF: setiap gambar boleh diedit berasingan semula.');
+}
+function refreshSyncAllViewsControl(){
+ const btn=$('syncAllViewsBtn'),status=$('syncAllViewsStatus');
+ if(!btn||!status)return;
+ const scheme=currentScheme(),active=!!scheme?.syncAllViews;
+ const count=scheme?schemeViews(scheme).length:0;
+ btn.disabled=!hasProjectPhoto||viewSwitching||!scheme;
+ btn.setAttribute('aria-pressed',String(active));
+ btn.textContent=active?'⇄ Sync Semua Gambar · ON':'⇄ Sync Semua Gambar · OFF';
+ btn.style.background=active?'#164c75':'';
+ btn.style.color=active?'#ffffff':'';
+ btn.style.borderColor=active?'#164c75':'';
+ status.textContent=active
+  ?'ON · Material, preset, warna, opacity dan visibility semua layer dikongsi untuk '+count+' gambar dalam '+scheme.name+'. Mask setiap sudut tidak berubah.'
+  :'OFF · Setiap gambar boleh ada material, preset dan opacity berlainan. Warna & nama layer memang dikongsi dalam Scheme.';
+}
+$('syncAllViewsBtn').addEventListener('click',()=>{
+ const scheme=currentScheme();if(scheme)setSyncAllViews(scheme.syncAllViews!==true);
+});
 function materialKey(a,sch=currentScheme()){
  const m=normalMaterial(materialForView(a,sch));
  return [m.mode,m.texture,m.cleanup,m.highlight,m.shadowDetail,m.colorTone,m.temperature,m.tint,m.surfaceFinish,m.texturePresetId,m.textureScale,m.textureStrength,m.textureBrightness,m.textureShadow,textureLibraryVersion].join(':');
@@ -2426,7 +2494,7 @@ $('materialMode').addEventListener('change',ev=>{
 });
 function refreshProperties(){const a=selectedArea();$('propertyEmpty').hidden=!!a;$('propertyFields').hidden=!a;if(!a)return;updateProductControls();renderPalette();refreshMaterialControls();refreshTextureControls();const style=appearanceForView(a),color=getColor(a),painted=paintColorForMaterial(color,materialForView(a));$('areaName').value=a.name;$('colorInput').value=color;$('hexInput').value=color;$('colorPreview').style.background=painted;$('colorPreview').textContent=color;$('colorPreview').style.color=isDark(painted)?'#fff':'#253645';$('opacityInput').value=Math.round(style.opacity*100);$('opacityVal').textContent=Math.round(style.opacity*100)+'%';$('toggleArea').textContent=style.visible?'◉ Sembunyikan':'○ Tunjukkan';for(const id of ['areaName','colorInput','hexInput','opacityInput','deleteArea'])$(id).disabled=!!a.locked;document.querySelectorAll('[data-swatch]').forEach(b=>{b.disabled=!!a.locked;});$('propertyFields').title=a.locked?'Layer dikunci: buka mangga untuk edit.':'';}
 function isDark(hex){let r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return .2126*r+.7152*g+.0722*b<155}
-function refreshUI(){refreshPhotoExposure();if(!areaBelongsToScheme(selectedId))selectedId=schemeAreas()[0]?.id||null;refreshSchemes();renderAreaList();$('duplicateSelectedArea').disabled=!hasProjectPhoto||!selectedArea()||viewSwitching;refreshProperties();refreshProductCount();updateLayerClipboardControls();updatePolygonControls();updateHint();requestRender()}
+function refreshUI(){refreshSyncAllViewsControl();refreshPhotoExposure();if(!areaBelongsToScheme(selectedId))selectedId=schemeAreas()[0]?.id||null;refreshSchemes();renderAreaList();$('duplicateSelectedArea').disabled=!hasProjectPhoto||!selectedArea()||viewSwitching;refreshProperties();refreshProductCount();updateLayerClipboardControls();updatePolygonControls();updateHint();requestRender()}
 function updateHistoryButtons(){
  $('undoBtn').disabled=historyBusy||undoStack.length===0;
  $('redoBtn').disabled=historyBusy||redoStack.length===0;
@@ -3193,7 +3261,7 @@ $('paletteFile').onchange=async ev=>{const file=ev.target.files?.[0];if(!file)re
 loadSavedPalette();renderPalette();
 function loadImage(src){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Imej tidak boleh dibuka'));im.src=src})}
 async function usePhotoFile(file){if(!file)return;if(!file.type.startsWith('image/')){toast('Pilih fail gambar JPEG, PNG atau WebP');return;}const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const w=Math.round(im.naturalWidth*scale),h=Math.round(im.naturalHeight*scale);setNewImage(w,h);imageCtx.drawImage(im,0,0,w,h);updateShade();isDemo=false;hasProjectPhoto=true;updateEmptyProjectUI();ensureViews(file.name.replace(/\.[^.]+$/,''));refreshUI();fitView();toast('Gambar dimuatkan: '+w+' × '+h+' px');$('imageInfo').textContent=file.name+' · '+w+' × '+h+' px';}catch(err){toast(err.message)}finally{URL.revokeObjectURL(url)}}
-function setNewImage(w,h){finishHealStroke(false);layerStyleClipboard=null;layerClipboard=null;layerPasteBusy=false;updateLayerClipboardControls();a3Layout=null;projectLegacyType='Exterior';lastProposalSelection=null;views=[];activeViewId=null;proposalMeta=makeProposalMeta({preparedBy:'',salesName:'',folderNumber:'',clientLogo:''});width=w;height=h;layoutCanvas();projectId=makeId();areas=[];selectedId=null;schemes=[{id:'s1',name:'Scheme 1',colors:{},layerStyles:{},layerIds:[],viewIds:[]}];schemeId='s1';resetMaskHistory();polygon=[];polygonMode=polygonPresetMode;$('resolutionText').textContent=width+' × '+height+' px';setDirty()}
+function setNewImage(w,h){finishHealStroke(false);layerStyleClipboard=null;layerClipboard=null;layerPasteBusy=false;updateLayerClipboardControls();a3Layout=null;projectLegacyType='Exterior';lastProposalSelection=null;views=[];activeViewId=null;proposalMeta=makeProposalMeta({preparedBy:'',salesName:'',folderNumber:'',clientLogo:''});width=w;height=h;layoutCanvas();projectId=makeId();areas=[];selectedId=null;schemes=[{id:'s1',name:'Scheme 1',syncAllViews:false,colors:{},layerStyles:{},layerIds:[],viewIds:[]}];schemeId='s1';resetMaskHistory();polygon=[];polygonMode=polygonPresetMode;$('resolutionText').textContent=width+' × '+height+' px';setDirty()}
 $('uploadBtn').onclick=()=>$('photoFile').click();$('photoFile').onchange=ev=>{if(ev.target.files[0])usePhotoFile(ev.target.files[0]);ev.target.value=''};
 // V3.23: non-destructive crop selection. Apply crops active view's photo AND its masks together.
 function openCropModal(){
@@ -3903,7 +3971,7 @@ async function buildA3Html(name,meta,ids,onProgress,autoPrint=true,mode='bina'){
  ${autoPrint?`<script>window.addEventListener('load',async function(){await Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;})));await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1800))]);setTimeout(()=>window.print(),450);});<\/script>`:''}</body></html>`;
 }
 
-function projectObject(){syncActiveView();return{app:'Bina Colour Scheme Studio',version:1,id:projectId,name:$('projectName').value||'Projek Baharu',type:projectLegacyType,updatedAt:new Date().toISOString(),width,height,photo:imageCanvas.toDataURL('image/jpeg',.9),areas:areas.map(a=>({id:a.id,name:a.name,opacity:schemeAreaOpacity(a),visible:schemeAreaVisible(a),locked:!!a.locked,category:categoryOf(a),productId:a.productId||'',material:normalMaterial(schemeLayerStyle(a).material),mask:a.mask.toDataURL('image/png')})),schemes:schemes.map(s=>({id:s.id,name:s.name,buildingInfo:normalizeBuildingInfo(s.buildingInfo),layerIds:[...schemeLayerIds(s)],viewIds:[...schemeViewIds(s)],a3Frames:Array.isArray(s.a3Frames)?s.a3Frames.map(f=>({...f})):null,colors:{...s.colors},paletteRefs:{...(s.paletteRefs||{})},layerStyles:Object.fromEntries(schemeAreas(s).map(a=>[a.id,cloneSchemeLayerStyle(a,s)]))})),schemeId,productCatalog:paintProducts.map(p=>({...p})),productCategories:PAINT_CATEGORIES.map(c=>({...c})),palette:customPalette.map(p=>({...p})),views:views.map(v=>({...v,masks:{...v.masks}})),texturePresets:texturePresets.filter(p=>p.image),activeViewId,proposalMeta:currentProposalMeta(),a3Layout:a3Layout?{version:1,frames:a3Layout.frames.map(f=>({...f}))}:null};}
+function projectObject(){syncActiveView();return{app:'Bina Colour Scheme Studio',version:1,id:projectId,name:$('projectName').value||'Projek Baharu',type:projectLegacyType,updatedAt:new Date().toISOString(),width,height,photo:imageCanvas.toDataURL('image/jpeg',.9),areas:areas.map(a=>({id:a.id,name:a.name,opacity:schemeAreaOpacity(a),visible:schemeAreaVisible(a),locked:!!a.locked,category:categoryOf(a),productId:a.productId||'',material:normalMaterial(schemeLayerStyle(a).material),mask:a.mask.toDataURL('image/png')})),schemes:schemes.map(s=>({id:s.id,name:s.name,syncAllViews:s.syncAllViews===true,buildingInfo:normalizeBuildingInfo(s.buildingInfo),layerIds:[...schemeLayerIds(s)],viewIds:[...schemeViewIds(s)],a3Frames:Array.isArray(s.a3Frames)?s.a3Frames.map(f=>({...f})):null,colors:{...s.colors},paletteRefs:{...(s.paletteRefs||{})},layerStyles:Object.fromEntries(schemeAreas(s).map(a=>[a.id,cloneSchemeLayerStyle(a,s)]))})),schemeId,productCatalog:paintProducts.map(p=>({...p})),productCategories:PAINT_CATEGORIES.map(c=>({...c})),palette:customPalette.map(p=>({...p})),views:views.map(v=>({...v,masks:{...v.masks}})),texturePresets:texturePresets.filter(p=>p.image),activeViewId,proposalMeta:currentProposalMeta(),a3Layout:a3Layout?{version:1,frames:a3Layout.frames.map(f=>({...f}))}:null};}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function fileName(){return($('projectName').value||'colour-scheme').replace(/[^a-zA-Z0-9_\- ]/g,'').trim().replace(/\s+/g,'_').slice(0,55)||'colour-scheme'}
 $('fileSaveBtn').onclick=()=>{if(!hasProjectPhoto)return toast('Upload gambar dahulu sebelum simpan projek.');try{const data=JSON.stringify(projectObject());downloadBlob(new Blob([data],{type:'application/json'}),fileName()+'.bcsproj');toast('Fail projek dieksport. Boleh disimpan dalam Google Drive untuk staf.');}catch(err){toast('Gagal eksport: '+err.message)}};
@@ -3920,7 +3988,7 @@ async function localDelete(id){const store=await dbStore('projects','readwrite')
 // Hanya salinan default yang tidak diubah dibuang, agar warna yang diedit tidak hilang.
 function normalizeProjectSchemes(source, chosenId){
  const incoming=Array.isArray(source)&&source.length?source:[{id:'s1',name:'Scheme 1',colors:{}}];
- const safe=incoming.map((v,i)=>({id:String(v?.id||makeId()),name:String(v?.name||`Scheme ${i+1}`),buildingInfo:normalizeBuildingInfo(v?.buildingInfo),layerIds:Array.isArray(v?.layerIds)?[...v.layerIds]:null,viewIds:Array.isArray(v?.viewIds)?[...v.viewIds]:null,a3Frames:Array.isArray(v?.a3Frames)?v.a3Frames.map(normalizeA3Frame):null,colors:{...(v?.colors||{})},paletteRefs:{...(v?.paletteRefs||{})},layerStyles:Object.fromEntries(Object.entries(v?.layerStyles||{}).map(([id,style])=>[id,{...(style||{}),...(style?.material?{material:normalMaterial(style.material)}:{})}]))}));
+ const safe=incoming.map((v,i)=>({id:String(v?.id||makeId()),name:String(v?.name||`Scheme ${i+1}`),syncAllViews:v?.syncAllViews===true,buildingInfo:normalizeBuildingInfo(v?.buildingInfo),layerIds:Array.isArray(v?.layerIds)?[...v.layerIds]:null,viewIds:Array.isArray(v?.viewIds)?[...v.viewIds]:null,a3Frames:Array.isArray(v?.a3Frames)?v.a3Frames.map(normalizeA3Frame):null,colors:{...(v?.colors||{})},paletteRefs:{...(v?.paletteRefs||{})},layerStyles:Object.fromEntries(Object.entries(v?.layerStyles||{}).map(([id,style])=>[id,{...(style||{}),...(style?.material?{material:normalMaterial(style.material)}:{})}]))}));
  const colorsEqual=(a,b)=>{
   const ka=Object.keys(a||{}).sort(),kb=Object.keys(b||{}).sort();
   return ka.length===kb.length && ka.every((k,i)=>k===kb[i] && String(a[k]).toUpperCase()===String(b[k]).toUpperCase());
