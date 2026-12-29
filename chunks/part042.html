@@ -1,0 +1,144 @@
+<style>
+#bcAquaProSystem{margin:10px 0 0;padding:10px 12px;border:1px solid #c9d8ea;border-radius:10px;background:#f7fafe;min-width:210px}
+#bcAquaProSystem label,.bc-aquapro-export label{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:800;color:#14375b;cursor:pointer}
+#bcAquaProSystem input,.bc-aquapro-export input{accent-color:#0a5ba8;width:16px;height:16px;margin:0;flex:none}
+#bcAquaProSystem .bc-aquapro-hint,.bc-aquapro-export .bc-aquapro-hint{font-size:10px;line-height:1.5;color:#667085;margin-top:5px}
+#bcAquaProSystem .bc-aquapro-status{font-size:10px;font-weight:800;color:#667085;margin-top:5px}
+#bcAquaProSystem[data-on="1"]{background:#eff8f2;border-color:#98cdb0}
+#bcAquaProSystem[data-on="1"] .bc-aquapro-status{color:#187c50}
+.bc-aquapro-export{border-top:1px solid #d0d5dd;margin-top:12px;padding-top:10px}
+</style>
+<script>
+(function enableAquaProLayer(){
+  'use strict';
+  if(typeof state==='undefined' || typeof captureCurrentOptionData!=='function' ||
+     typeof normalizeOptionData!=='function' || typeof applyOptionData!=='function' ||
+     typeof buildDrawingExportCanvas!=='function') return;
+
+  // Additional material layer: never a colour swatch or a replacement court system.
+  if(typeof state.aquaProEnabled!=='boolean') state.aquaProEnabled=false;
+  const svgPath=new URL('brand-assets/aquapro.svg',document.baseURI).href;
+  let aquaLogoPromise=null;
+  function getAquaProLogo(){
+    if(!aquaLogoPromise){
+      aquaLogoPromise=new Promise((resolve,reject)=>{
+        const img=new Image();
+        img.onload=()=>resolve(img);
+        img.onerror=()=>reject(new Error('Logo AquaPro gagal dimuatkan'));
+        img.src=svgPath;
+      });
+    }
+    return aquaLogoPromise;
+  }
+
+  const originalCapture=captureCurrentOptionData;
+  captureCurrentOptionData=function(){
+    const data=originalCapture.apply(this,arguments);
+    data.aquaProEnabled=state.aquaProEnabled===true;
+    return data;
+  };
+  const originalNormalize=normalizeOptionData;
+  normalizeOptionData=function(option){
+    const data=originalNormalize.apply(this,arguments);
+    data.aquaProEnabled=option?.aquaProEnabled===true;
+    return data;
+  };
+  const originalApply=applyOptionData;
+  applyOptionData=function(option){
+    const result=originalApply.apply(this,arguments);
+    state.aquaProEnabled=option?.aquaProEnabled===true;
+    syncAquaProControls();
+    return result;
+  };
+  if(typeof syncProjectInputs==='function'){
+    const originalSync=syncProjectInputs;
+    syncProjectInputs=function(){
+      const result=originalSync.apply(this,arguments);
+      syncAquaProControls();
+      return result;
+    };
+  }
+  function syncAquaProControls(){
+    document.querySelectorAll('.bc-aquapro-toggle').forEach(input=>{
+      input.checked=state.aquaProEnabled===true;
+    });
+    const panel=document.getElementById('bcAquaProSystem');
+    if(panel){
+      panel.dataset.on=state.aquaProEnabled===true?'1':'0';
+      const status=panel.querySelector('.bc-aquapro-status');
+      if(status) status.textContent=state.aquaProEnabled===true
+        ? 'Aktif · Logo akan muncul dalam legend PDF'
+        : 'Tidak aktif · Legend PDF kekal seperti asal';
+    }
+  }
+  function changeAquaPro(enabled){
+    state.aquaProEnabled=enabled===true;
+    if(typeof saveCurrentGroupToStore==='function') saveCurrentGroupToStore();
+    if(typeof commitHistory==='function') commitHistory();
+    syncAquaProControls();
+  }
+  function mountControl(){
+    const brandSelect=document.getElementById('brandSystem');
+    if(brandSelect && !document.getElementById('bcAquaProSystem')){
+      const wrap=document.createElement('div');
+      wrap.id='bcAquaProSystem';
+      wrap.innerHTML='<label><input type="checkbox" class="bc-aquapro-toggle" aria-label="Aktifkan lapisan AquaPro"> + AquaPro Waterproofing</label>'+
+        '<div class="bc-aquapro-hint">Lapisan tambahan (optional) untuk Option ini. Tidak mengubah warna atau geometri court.</div>'+
+        '<div class="bc-aquapro-status"></div>';
+      brandSelect.parentElement?.appendChild(wrap);
+    }
+    const hide=document.getElementById('hidePdfSpecsAndColours');
+    if(hide && !document.querySelector('.bc-aquapro-export')){
+      const extra=document.createElement('div');
+      extra.className='bc-aquapro-export';
+      extra.innerHTML='<label><input type="checkbox" class="bc-aquapro-toggle"> Tambah AquaPro Waterproofing</label>'+
+        '<div class="bc-aquapro-hint">Paparkan logo AquaPro bersebelahan logo sistem court pada colour legend PDF jika aktif. Tetapan berasingan bagi setiap Option.</div>';
+      hide.closest('div')?.after(extra);
+    }
+    document.querySelectorAll('.bc-aquapro-toggle').forEach(input=>{
+      if(input.dataset.ready) return;
+      input.dataset.ready='1';
+      input.addEventListener('change',()=>changeAquaPro(input.checked));
+    });
+    syncAquaProControls();
+  }
+
+  const originalBuild=buildDrawingExportCanvas;
+  buildDrawingExportCanvas=async function(){
+    const canvas=await originalBuild.apply(this,arguments);
+    if(!canvas || state.aquaProEnabled!==true ||
+       (typeof pdfHideSpecsAndColourDescription==='function' && pdfHideSpecsAndColourDescription())) return canvas;
+    try{
+      const usedColors=await collectExportLegendColors();
+      if(!usedColors.length) return canvas;
+      const rows=legendRowsForItems(usedColors);
+      const legendHeight=24+126+rows*108+28;
+      const legendTop=canvas.height-100-legendHeight;
+      const legendWidth=(canvas.width-240)-760-34;
+      const layout=computeLegendSectionLayout(usedColors,154,legendWidth-68,30);
+      const mainBrand=typeof normalizeBrand==='function'?normalizeBrand(state.brand):state.brand;
+      const section=layout.find(item=>item.brand===mainBrand)||layout[0];
+      if(!section) return canvas;
+      const logo=await getAquaProLogo();
+      const maxWidth=Math.max(130,Math.min(420,section.width*0.31));
+      const scale=Math.min(maxWidth/logo.width,75/logo.height);
+      const w=logo.width*scale,h=logo.height*scale;
+      const x=section.x+section.width-26-w;
+      const y=legendTop+14+(116-h)/2-9;
+      const ctx=canvas.getContext('2d');
+      ctx.save();
+      ctx.drawImage(logo,x,y,w,h);
+      ctx.fillStyle='#3c566f';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.font='700 17px Arial, Helvetica, sans-serif';
+      ctx.fillText('LAPISAN TAMBAHAN',x+w/2,legendTop+14+106);
+      ctx.restore();
+    }catch(err){console.warn('AquaPro layer logo:',err);}
+    return canvas;
+  };
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mountControl,{once:true});
+  else mountControl();
+})();
+</script>
