@@ -55,25 +55,40 @@
     ["Handball",{handball:"Standard",handball_custom:"Custom"}],
     ["Tennis",{tennis:"Standard"}]
   ];
-  // Lakaran ringkas 60 x 30; warna diambil daripada warna default court.
+  // Warna default court baharu: semua kawasan satu warna. PU7600, PU7800 dan EF6200 tiada BD Blue
+  // dalam katalog, jadi biru katalog itu (BLUE 0980) digunakan.
+  const BD_BLUE="#1b427a",CATALOGUE_BLUE="#224088";
+  const originalAddCourt=window.addCourt;
+  // Hanya court yang baru ditambah diwarnakan. COURT_TYPES dan normalizeCourt() tidak disentuh, supaya
+  // projek lama kekal dan warna daripada Court Standards di cloud tidak menukar default ini.
+  window.addCourt=function(typeKey,options={}){
+    const id=state.nextId;
+    originalAddCourt(typeKey,{...options,skipHistory:true});
+    const court=state.courts.find(item=>item.id===id);
+    if(!court) return;
+    const blue=isIndustrialProductBrand(court.brand)?CATALOGUE_BLUE:BD_BLUE;
+    Object.keys(court).forEach(key=>{
+      if((key==="fill"||key==="pickleballCrossA"||key.endsWith("Fill"))&&typeof court[key]==="string") court[key]=blue;
+      // pickleballCrossB kekal warna kedua, supaya corak silang masih nampak apabila dihidupkan.
+    });
+    render();
+    if(!options.skipHistory) commitHistory();
+  };
+
+  // Lakaran ringkas 60 x 30.
   const ART={
-    pickleball:'<path d="M21 2h18v26H21z" fill="ACCENT"/><path d="M30 2v26M2 15h19M39 15h19"/>',
+    pickleball:'<path d="M21 2v26M39 2v26M30 2v26M2 15h19M39 15h19"/>',
     badminton:'<path d="M2 4.500h56M2 25.500h56M6 2v26M54 2v26M22 2v26M38 2v26M30 2v26M2 15h20M38 15h20"/>',
     sepak_takraw:'<path d="M30 2v26M26 2a4 4 0 0 0 8 0M26 28a4 4 0 0 1 8 0"/><circle cx="14" cy="15" r="3.2"/><circle cx="46" cy="15" r="3.2"/>',
     basketball:'<path d="M30 2v26M2 10h11v10H2M58 10H47v10h11M2 4.500h6a10.500 10.500 0 0 1 0 21H2M58 4.500h-6a10.500 10.500 0 0 0 0 21h6"/><circle cx="30" cy="15" r="4.200"/>',
     netball:'<path d="M20.700 2v26M39.300 2v26M2 6a9 9 0 0 1 0 18M58 6a9 9 0 0 0 0 18"/><circle cx="30" cy="15" r="2.400"/>',
-    volleyball:'<path d="M20.700 2h18.600v26H20.700z" fill="ACCENT"/><path d="M30 2v26"/>',
+    volleyball:'<path d="M20.700 2v26M39.300 2v26M30 2v26"/>',
     futsal:'<path d="M30 2v26M2 5.500a7 7 0 0 1 7 7v5a7 7 0 0 1-7 7M58 5.500a7 7 0 0 0-7 7v5a7 7 0 0 0 7 7"/><circle cx="30" cy="15" r="4.500"/>',
     handball:'<path d="M30 2v26M2 4.500a9 9 0 0 1 9 9v3a9 9 0 0 1-9 9M58 4.500a9 9 0 0 0-9 9v3a9 9 0 0 0 9 9"/><path d="M8 2.500a13 13 0 0 1 7 11v3a13 13 0 0 1-7 11M52 2.500a13 13 0 0 0-7 11v3a13 13 0 0 0 7 11" stroke-dasharray="2.500 2"/>',
     tennis:'<path d="M2 5.500h56M2 24.500h56M16 5.500v19M44 5.500v19M16 15h28M30 2v26"/>'
   };
-  const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value||"")?value:fallback;
-  function art(key){
-    const type=COURT_TYPES[key]||{};
-    const accent=hex(type.kitchen||type.accent,"none");
-    return '<svg viewBox="0 0 60 30" aria-hidden="true"><rect width="60" height="30" fill="'+hex(type.fill,"#1b427a")+'"/>'+
-      '<g fill="none" stroke="#fff" stroke-width="1"><path d="M2 2h56v26H2z"/>'+(ART[key]||"").replace(/ACCENT/g,accent)+'</g></svg>';
-  }
+  const art=key=>'<svg viewBox="0 0 60 30" aria-hidden="true"><rect width="60" height="30" fill="'+BD_BLUE+'"/>'+
+    '<g fill="none" stroke="#fff" stroke-width="1"><path d="M2 2h56v26H2z"/>'+(ART[key]||"")+'</g></svg>';
 
   let select,grid,variants,variantBox,facts,groups=[],signature="";
 
@@ -123,7 +138,7 @@
   }
 
   function sync(){
-    const now=[...select.options].map(option=>option.value+"="+option.textContent+"="+(COURT_TYPES[option.value]?.fill||"")).join("|");
+    const now=[...select.options].map(option=>option.value+"="+option.textContent).join("|");
     if(now!==signature){
       signature=now;
       groups=readGroups();
