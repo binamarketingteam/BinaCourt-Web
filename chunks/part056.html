@@ -50,7 +50,7 @@ function pdfLegendTexts(item,x,y,width){
   "use strict";
   const PAGE_W=3268,PAGE_H=1650;   // ruang drawing biasa pada halaman A3 (3508px lebar)
   const COURT_PX=30,WALK_PX=24;    // kira-kira 3.6 mm dan 2.9 mm atas kertas A3
-  const INK="#111827",HALO=.22;
+  const INK="#111827";
 
   const base=drawCourtSizeLabels;
   drawCourtSizeLabels=function(g,court){
@@ -69,45 +69,6 @@ function pdfLegendTexts(item,x,y,width){
     for(let node=el;node&&node!==svg;node=node.parentNode) matrix=matrixMultiply(parseSvgTransform(node.getAttribute("transform")),matrix);
     return matrix;
   }
-  const rgb=colour=>{
-    const hex=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(colour||"").trim())?.[1];
-    if(hex) return (hex.length===3?[...hex].map(c=>c+c):hex.match(/../g)).map(c=>parseInt(c,16));
-    const parts=/^rgb\(([^)]+)\)$/.exec(colour||"")?.[1].split(/[ ,]+/).map(Number);
-    return parts?.length===3?parts:null;
-  };
-  const luminance=c=>c.reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*((v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4),0);
-  // Warna permukaan paling atas pada satu titik tapak; null jika di luar lukisan (kertas putih).
-  function surfaces(){
-    const shapes=[...svg.querySelectorAll("rect,path,polygon,circle,ellipse")].reverse().map(node=>{
-      const style=getComputedStyle(node),colour=rgb(style.fill);
-      if(!colour||node.closest("defs,clipPath,mask,pattern")||style.display==="none"||style.visibility==="hidden"||style.fillOpacity*style.opacity<.5) return null;
-      return {node,colour,matrix:matrixOf(node)};
-    }).filter(Boolean);
-    const inside=(node,m,{x,y})=>{
-      const det=m.a*m.d-m.b*m.c,dx=x-m.e,dy=y-m.f;
-      if(!det) return false;
-      const point=svg.createSVGPoint();
-      point.x=(m.d*dx-m.c*dy)/det;point.y=(m.a*dy-m.b*dx)/det;
-      try{return node.isPointInFill(point);}catch(_){return false;}
-    };
-    // Bahagian yang dipotong oleh clip-path tidak kelihatan, jadi tidak dikira.
-    const clipped=(node,at)=>{
-      for(let el=node;el&&el!==svg;el=el.parentNode){
-        const id=/#([^)"']+)/.exec(el.getAttribute("clip-path")||"")?.[1],clip=id&&document.getElementById(id);
-        if(clip&&![...clip.children].some(shape=>inside(shape,matrixMultiply(matrixOf(el),parseSvgTransform(shape.getAttribute("transform"))),at))) return true;
-      }
-      return false;
-    };
-    return at=>shapes.find(({node,matrix})=>inside(node,matrix,at)&&!clipped(node,at))?.colour||null;
-  }
-  // Tulisan putih di atas warna gelap, hitam di atas warna cerah. Tepi nipis ikut warna permukaan
-  // supaya garisan court yang melintas tidak mengganggu nombor.
-  function paint(item,surfaceAt){
-    const under=surfaceAt(item)||[255,255,255],lum=luminance(under);
-    item.under=under;
-    item.ink=1.05/(lum+.05)>(lum+.05)/(luminance(rgb(INK))+.05)?[255,255,255]:rgb(INK);
-  }
-  const css=c=>"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("");
   // Buang bahagian garisan ukuran yang melalui mana-mana nombor.
   function cut(a,b,pills){
     let parts=[[0,1]];
@@ -137,7 +98,7 @@ function pdfLegendTexts(item,x,y,width){
 
   function plan(){
     const box=exportArtworkViewBox(),pxPerMeter=Math.min(PAGE_W/box.w,PAGE_H/box.h);
-    const pills=[],lines=[],hidden=[],taken=[],spans=[],surfaceAt=surfaces();
+    const pills=[],lines=[],hidden=[],taken=[],spans=[];
     // Label tapak ("40m") sudah ada tempatnya sendiri.
     [...svg.children].filter(node=>node.tagName==="text"&&!node.classList.contains("walkway-dimension-text")).forEach(node=>{
       const at=node.getBoundingClientRect(),root=svg.getScreenCTM()?.inverse();
@@ -145,11 +106,28 @@ function pdfLegendTexts(item,x,y,width){
       const p=(x,y)=>matrixApply(root,x,y),a=p(at.left,at.top),b=p(at.right,at.bottom);
       taken.push([a.x,a.y,b.x,b.y]);
     });
+    // Net tengah (jika dipaparkan): nombor diletak di tepinya, bukan di atasnya.
+    svg.querySelectorAll(".court-center-net-mesh,.court-center-net-post").forEach(node=>{
+      const matrix=matrixOf(node),[x,y,w,h]=["x","y","width","height"].map(name=>Number(node.getAttribute(name))||0);
+      const corners=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(point=>matrixApply(matrix,...point));
+      taken.push([Math.min(...corners.map(c=>c.x)),Math.min(...corners.map(c=>c.y)),Math.max(...corners.map(c=>c.x)),Math.max(...corners.map(c=>c.y))]);
+    });
+    const siteTexts=[...svg.querySelectorAll(".site-dimension-text")];
+    const siteLineX=Number(siteTexts.find(node=>/rotate/.test(node.getAttribute("transform")||""))?.getAttribute("x")??NaN);
     svg.querySelectorAll(".walkway-dimension-text").forEach(node=>{
       const text=label(node),matrix=matrixOf(node),font=Math.max(Number(node.getAttribute("font-size"))||0,WALK_PX/pxPerMeter);
       if(!text) return;
-      const point=matrixApply(matrix,Number(node.getAttribute("x"))||0,Number(node.getAttribute("y"))||0);
-      const item=pill(text,point,Math.atan2(matrix.b,matrix.a)*180/Math.PI,Math.min(font,1.3),"walk");
+      // Tulisan membesar dari titik asalnya, supaya tidak menindih garisan di sebelahnya.
+      const anchor=node.getAttribute("text-anchor"),onLine=/middle|central/.test(node.getAttribute("dominant-baseline")||"");
+      let size=Math.min(font,1.3);
+      if(anchor==="end"&&Number.isFinite(siteLineX)){
+        const room=(Number(node.getAttribute("x"))||0)-siteLineX-.25;
+        size=Math.max(Number(node.getAttribute("font-size"))||0,Math.min(size,room/(text.length*.56)));
+      }
+      const half=text.length*.28*size,dx=anchor==="end"?-half:anchor==="middle"?0:half,dy=onLine?0:-size*.36;
+      const point=matrixApply(matrix,(Number(node.getAttribute("x"))||0)+dx,(Number(node.getAttribute("y"))||0)+dy);
+      const item=pill(text,point,Math.atan2(matrix.b,matrix.a)*180/Math.PI,size,"walk");
+      item.opensLine=anchor==="middle"&&onLine;
       pills.push(item);taken.push(item.box);hidden.push(node);
     });
     svg.querySelectorAll(".court-dimension-overlay").forEach(group=>{
@@ -171,17 +149,25 @@ function pdfLegendTexts(item,x,y,width){
         off=choice.edge;
         pills.push(item);taken.push(item.box);
         const tip=Math.min(.32,side*.05),half=tip*.45,cross=(along,shift)=>rotate?[off+shift,along]:[along,off+shift];
-        paint(item,surfaceAt);
         const draw=(a,s1,b,s2)=>{
           const [x1,y1]=cross(a,s1),[x2,y2]=cross(b,s2);
-          lines.push([group,{x1,y1,x2,y2,stroke:css(item.ink),"stroke-width":Math.max(.03,1.8/pxPerMeter),"stroke-linecap":"round","pointer-events":"none"}]);
+          lines.push([group,{x1,y1,x2,y2,stroke:INK,"stroke-width":Math.max(.03,1.8/pxPerMeter),"stroke-linecap":"round","pointer-events":"none"}]);
         };
         [[0,0,tip,-half],[0,0,tip,half],[side,0,side-tip,-half],[side,0,side-tip,half]].forEach(args=>draw(...args));
         spans.push(()=>cut(at(0),at(side),pills).forEach(([from,to])=>draw(from*side,0,to*side,0)));
       });
     });
     spans.forEach(run=>run());
-    pills.forEach(item=>item.ink||paint(item,surfaceAt));
+    // Garisan ukuran walkway dibuka sedikit lagi untuk nombor yang lebih besar.
+    const walks=pills.filter(item=>item.opensLine);
+    if(walks.length) [...svg.children].filter(node=>node.tagName==="line").forEach(node=>{
+      const [x1,y1,x2,y2]=["x1","y1","x2","y2"].map(name=>Number(node.getAttribute(name))||0);
+      const parts=cut({x:x1,y:y1},{x:x2,y:y2},walks);
+      if(parts.length===1&&parts[0][1]-parts[0][0]>.999) return;
+      hidden.push(node);
+      const attrs=Object.fromEntries([...node.attributes].map(item=>[item.name,item.value]));
+      parts.forEach(([from,to])=>lines.push([svg,{...attrs,x1:x1+(x2-x1)*from,y1:y1+(y2-y1)*from,x2:x1+(x2-x1)*to,y2:y1+(y2-y1)*to}]));
+    });
     return {pills,lines,hidden};
   }
 
@@ -191,7 +177,7 @@ function pdfLegendTexts(item,x,y,width){
     const added=lines.map(([group,attrs])=>group.appendChild(ns("line",attrs)));
     if(withPills) pills.forEach(item=>{
       const group=ns("g",{transform:`translate(${item.x} ${item.y}) rotate(${item.angle})`});
-      const text=ns("text",{x:0,y:0,"text-anchor":"middle","dominant-baseline":"central",fill:css(item.ink),stroke:css(item.under),"stroke-width":item.font*HALO,"stroke-linejoin":"round","paint-order":"stroke","font-size":item.font,"font-weight":"700"});
+      const text=ns("text",{x:0,y:0,"text-anchor":"middle","dominant-baseline":"central",fill:INK,"font-size":item.font,"font-weight":"700"});
       text.textContent=item.text;
       group.append(text);
       svg.append(group);
@@ -221,10 +207,7 @@ function pdfLegendTexts(item,x,y,width){
         const ctx=pdfLegendTexts.ctx||(pdfLegendTexts.ctx=document.createElement("canvas").getContext("2d"));
         ctx.font=`700 ${size}px Arial, Helvetica, sans-serif`;
         const half=ctx.measureText(item.text).width/2,c=Math.cos(rad),s=Math.sin(rad);
-        const pdf=colour=>colour.map(v=>pdfNum(v/255)).join(" ");
-        const text=`BT /F2 ${pdfNum(size*sy)} Tf ${pdfNum(c)} ${pdfNum(-s)} ${pdfNum(s)} ${pdfNum(c)} ${pdfNum((tx-c*half)*sx)} ${pdfNum(841.89-(ty-s*half)*sy)} Tm`;
-        const show=`(${pdfEscapeText(item.text)}) Tj ET\n`;
-        return `q 1 j ${pdf(item.under)} RG ${pdfNum(size*HALO*sy)} w ${text} 1 Tr ${show}${pdf(item.ink)} rg ${text} 0 Tr ${show}Q\n`;
+        return `q 0.067 0.094 0.153 rg BT /F2 ${pdfNum(size*sy)} Tf ${pdfNum(c)} ${pdfNum(-s)} ${pdfNum(s)} ${pdfNum(c)} ${pdfNum((tx-c*half)*sx)} ${pdfNum(841.89-(ty-s*half)*sy)} Tm (${pdfEscapeText(item.text)}) Tj ET Q\n`;
       }).join("");
     },false);
   };
