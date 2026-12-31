@@ -1,0 +1,356 @@
+<style id="bcLayersStyle">
+/* =====================================================================
+   Layers: satu baris setiap layer, satu cara pilih, Site sentiasa di bawah.
+   Senarai asal (updateCourtList) masih membina baris dan event ikon mata/kunci.
+   ===================================================================== */
+#panelLayers #layerGroupToolbar,#panelLayers .layer-group-select,#panelLayers .unified-layer-check,
+#panelLayers .measure-layer-group.bc-empty{display:none!important}
+#bcLayerBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#bcLayerBar[hidden],#bcLayerBar [hidden]{display:none!important}
+#bcLayerBar button{width:auto;min-height:32px;margin:0;padding:5px 11px;border:1px solid var(--bc-line);border-radius:8px;background:#fff;color:#344054;
+  font-family:inherit;font-size:12px;font-weight:600}
+#bcLayerBar button:hover{background:#f6f9fc}
+#bcLayerBar button[aria-pressed=true]{border-color:var(--accent);background:var(--bc-soft);color:var(--accent)}
+#bcLayerCount{margin-right:auto;font-size:12px;font-weight:600;color:#475467}
+#panelLayers #courtList .artwork-layer-item{grid-template-columns:20px minmax(0,1fr) auto;gap:3px;min-height:44px;padding:5px 2px}
+#panelLayers #courtList .layer-handle{width:20px;min-height:32px}
+#panelLayers #courtList .layer-handle.bc-fixed{visibility:hidden}
+#panelLayers #courtList .layer-main{display:flex;align-items:center;gap:6px}
+#panelLayers #courtList .layer-name{display:flex;align-items:center;flex:1 1 auto;min-width:0}
+#panelLayers #courtList .layer-name>*{flex:0 0 auto}
+#panelLayers #courtList .layer-name>.bc-layer-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#panelLayers #courtList .bc-layer-no{margin-left:4px}
+#panelLayers #courtList .layer-name::after{content:none}
+#panelLayers #courtList .layer-meta{flex:0 0 auto;margin:0;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#panelLayers #courtList .layer-actions{gap:0}
+#panelLayers #courtList .layer-actions button{width:27px;min-width:27px;height:32px;flex-basis:27px}
+#panelLayers #courtList .court-dot{margin-right:6px;box-shadow:0 0 0 1px rgba(16,24,40,.22)}
+#panelLayers #courtList .artwork-layer-item.layer-group-member{margin-left:10px;border-left:0}
+#panelLayers #courtList .layer-target{border-top-width:1px}
+#panelLayers #courtList .bc-drop-before{box-shadow:0 -3px 0 var(--accent)!important}
+#panelLayers #courtList .bc-drop-after{box-shadow:0 3px 0 var(--accent)!important}
+.bc-layer-group{display:flex;align-items:center;gap:2px;min-height:40px;margin:6px 0 0;padding:2px 4px;border-radius:8px;background:#f0f3f7}
+.bc-layer-group.is-selected{background:var(--bc-soft)}
+.bc-layer-group button{flex:0 0 28px;width:28px;min-width:28px;height:30px;min-height:30px;margin:0;padding:0;border:0;border-radius:7px;background:none;color:#475467;
+  display:flex;align-items:center;justify-content:center}
+.bc-layer-group button:hover{background:#e1e8f0}
+.bc-layer-group button:disabled{opacity:.3;background:none}
+.bc-layer-group svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.bc-layer-group [aria-expanded=false] svg{transform:rotate(-90deg)}
+.bc-layer-group .bc-group-name{flex:1 1 auto;width:auto;min-width:0;justify-content:flex-start;gap:6px;font-family:inherit;font-size:13px;font-weight:700;color:#344054}
+.bc-group-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-group-name>small{flex:0 0 auto;font-size:11.5px;font-weight:500;color:var(--muted)}
+</style>
+<script>
+(function setupLayersPanel(){
+  "use strict";
+  const picks=window.BinaCourtMultiSelection;
+  if(!picks||typeof updateCourtList!=="function") return;
+  const byId=id=>document.getElementById(id);
+  const isSite=token=>token.startsWith("site:");
+  const groups=()=>Array.isArray(state.layerGroups)?state.layerGroups:[];
+  const groupOf=token=>groups().find(group=>group.tokens.includes(token));
+  // Susunan seperti dalam senarai: paling atas dahulu.
+  const display=()=>normalizeArtworkLayerOrder().slice().reverse();
+
+  /* ---------- Susunan dan group ---------- */
+  // Ahli setiap group sentiasa bersebelahan, pada kedudukan ahli paling atas.
+  function gather(list){
+    const done=new Set(),out=[];
+    list.forEach(token=>{
+      if(done.has(token)) return;
+      const group=groupOf(token);
+      (group?list.filter(item=>group.tokens.includes(item)):[token]).forEach(item=>{done.add(item);out.push(item);});
+    });
+    return out;
+  }
+  function setGroups(list){
+    state.layerGroups=list.map(group=>({...group,tokens:group.tokens.filter(token=>!isSite(token))})).filter(group=>group.tokens.length>1);
+  }
+  function save(list){
+    state.artworkLayerOrder=gather(list).reverse();
+    syncArtworkTypeOrders();
+    render();
+    commitHistory();
+  }
+  function createGroup(tokens){
+    const list=display(),members=list.filter(token=>tokens.includes(token)&&!isSite(token));
+    if(members.length<2) return;
+    const id=Math.max(1,parseInt(state.nextLayerGroupId,10)||1,...groups().map(group=>group.id+1));
+    setGroups(groups().map(group=>({...group,tokens:group.tokens.filter(token=>!members.includes(token))}))
+      .concat({id,name:"Group "+id,tokens:members,collapsed:false}));
+    state.nextLayerGroupId=id+1;
+    if(picking()) byId("artworkPickMode").click();
+    save(list);
+  }
+  function ungroup(tokens){
+    const list=gather(display());
+    setGroups(groups().filter(group=>!group.tokens.some(token=>tokens.includes(token))));
+    save(list);
+  }
+  function units(){
+    return gather(display()).reduce((out,token)=>{
+      const group=groupOf(token),last=out[out.length-1];
+      if(group&&last&&last.group===group) last.tokens.push(token);
+      else out.push({group,tokens:[token]});
+      return out;
+    },[]);
+  }
+  function neighbour(id,step){
+    const list=units(),at=list.findIndex(unit=>unit.group?.id===id),next=list[at+step];
+    return at<0||!next||next.tokens.some(isSite)?null:{list,at};
+  }
+  function moveGroup(id,step){
+    setGroups(groups());
+    const found=neighbour(id,step);
+    if(!found) return;
+    const {list,at}=found;
+    [list[at],list[at+step]]=[list[at+step],list[at]];
+    save(list.flatMap(unit=>unit.tokens));
+  }
+
+  /* ---------- Seret ---------- */
+  function drop(token,entries,gap){
+    const above=entries[gap-1],below=entries[gap],own=groupOf(token);
+    const same=(a,b)=>!!a&&!!b&&a.id===b.id;
+    let target=null;
+    if(!isSite(token)){
+      if(below?.token&&same(above?.group,below.group)) target=below.group;
+      else if(above?.token&&same(above.group,own)) target=own;
+    }
+    const before=display(),rest=before.filter(item=>item!==token);
+    const next=entries.slice(gap).map(entry=>entry.token||rest.find(item=>entry.group.tokens.includes(item))).find(item=>item&&item!==token);
+    let at=next?rest.indexOf(next):rest.length;
+    // Site sentiasa di bawah court, gambar dan objek lain.
+    if(isSite(token)) at=Math.max(at,rest.reduce((last,item,index)=>isSite(item)?last:index+1,0));
+    else{
+      const site=rest.findIndex(isSite);
+      if(site>=0) at=Math.min(at,site);
+    }
+    rest.splice(at,0,token);
+    const stays=(target?.id??null)===(own?.id??null);
+    if(stays&&rest.join()===before.join()) return;
+    if(!stays){
+      const id=target?.id;
+      setGroups(groups().map(group=>{
+        const tokens=group.tokens.filter(item=>item!==token);
+        return {...group,tokens:group.id===id?tokens.concat(token):tokens};
+      }));
+    }
+    save(rest);
+  }
+  enableArtworkLayerDrag=function(item,token){
+    const handle=item.querySelector(".layer-handle");
+    if(!handle) return;
+    let pointer=null,gap=-1,entries=[];
+    const clean=()=>byId("courtList").querySelectorAll(".bc-drop-before,.bc-drop-after").forEach(el=>el.classList.remove("bc-drop-before","bc-drop-after"));
+    handle.addEventListener("pointerdown",event=>{
+      if(event.button!==0||pointer!==null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pointer=event.pointerId;
+      gap=-1;
+      entries=[...byId("courtList").children].filter(el=>el.offsetHeight&&el.matches("[data-layer-token],.bc-layer-group")).map(el=>({
+        el,token:el.dataset.layerToken,
+        group:el.dataset.layerToken?groupOf(el.dataset.layerToken):groups().find(group=>String(group.id)===el.dataset.group)
+      }));
+      item.classList.add("layer-dragging");
+      try{handle.setPointerCapture(pointer);}catch(_){}
+    });
+    handle.addEventListener("pointermove",event=>{
+      if(event.pointerId!==pointer) return;
+      event.preventDefault();
+      clean();
+      gap=entries.findIndex(({el})=>{const box=el.getBoundingClientRect();return event.clientY<box.top+box.height/2;});
+      if(gap<0) gap=entries.length;
+      if(entries[gap]) entries[gap].el.classList.add("bc-drop-before");
+      else entries[gap-1]?.el.classList.add("bc-drop-after");
+    });
+    const finish=event=>{
+      if(event.pointerId!==pointer) return;
+      pointer=null;
+      clean();
+      item.classList.remove("layer-dragging");
+      if(event.type==="pointerup"&&gap>=0) drop(token,entries,gap);
+    };
+    handle.addEventListener("pointerup",finish);
+    handle.addEventListener("pointercancel",finish);
+  };
+
+  /* ---------- Baris ---------- */
+  function sizeText(token,meta){
+    const [type,id]=token.split(":"),unit=currentLengthUnit();
+    const find=list=>(list||[]).find(item=>String(item.id)===id);
+    const pair=(w,h)=>formatLengthInput(w)+" × "+formatLengthInput(h)+" "+unit;
+    if(type==="court"){
+      const court=find(state.courts);
+      return [court.w,court.h].map(value=>formatCourtOuterDimension(value,court,unit).replace(/\s*(m|ft)$/,"")).join(" × ")+" "+unit;
+    }
+    if(token==="site:main") return state.siteShapeMode==="circle"?"Ø "+formatLengthInput(state.siteW)+" "+unit:pair(state.siteW,state.siteH);
+    const box=type==="image"?find(state.imageAnnotations):type==="shape"?find(state.shapeAnnotations):null;
+    if(box) return box.decorative?"":pair(box.w,box.h);
+    const first=meta.split(/ [|·-] /)[0].trim();
+    return /^\d/.test(first)?first:"";
+  }
+  function tidyRows(){
+    const order=display(),rows=[...byId("courtList").querySelectorAll(".artwork-layer-item[data-layer-token]")];
+    const names=new Map(rows.map(row=>[row,layerItemInfo(row.dataset.layerToken,order.indexOf(row.dataset.layerToken),order.length)]));
+    // Nama yang sama dinomborkan ikut turutan ditambah, dalam senarai ini sahaja.
+    const same=new Map();
+    names.forEach(info=>{if(info) same.set(info.name,(same.get(info.name)||[]).concat(Number(info.id)||0));});
+    const sites=order.filter(isSite),siteAtBottom=order.slice(-sites.length).every(isSite);
+    rows.forEach(row=>{
+      const info=names.get(row),token=row.dataset.layerToken,name=row.querySelector(".layer-name"),meta=row.querySelector(".layer-meta");
+      if(!info||!name||!meta) return;
+      const ids=same.get(info.name).sort((a,b)=>a-b);
+      const text=document.createElement("span");
+      text.className="bc-layer-text";
+      text.textContent=info.name;
+      const parts=[name.querySelector(".court-dot")||name.firstElementChild,text];
+      if(ids.length>1){
+        const number=document.createElement("span");
+        number.className="bc-layer-no";
+        number.textContent=String(ids.indexOf(Number(info.id)||0)+1);
+        parts.push(number);
+      }
+      name.replaceChildren(...parts.filter(Boolean));
+      row.title=[info.name,info.hidden&&"disorok",info.locked&&"dikunci"].filter(Boolean).join(", ");
+      meta.textContent=sizeText(token,meta.textContent);
+      if(isSite(token)&&sites.length<2&&siteAtBottom){
+        const handle=row.querySelector(".layer-handle");
+        handle.classList.add("bc-fixed");
+        handle.disabled=true;
+      }
+    });
+  }
+  const ICON={
+    fold:'<path d="M6 9l6 6 6-6"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+    rename:'<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'
+  };
+  function headerButton(icon,label,action){
+    const button=document.createElement("button");
+    button.type="button";
+    button.title=label;
+    button.setAttribute("aria-label",label);
+    button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[icon]+'</svg>';
+    button.addEventListener("click",action);
+    return button;
+  }
+  function drawHeaders(){
+    const list=byId("courtList");
+    list.querySelectorAll(".layer-group-header").forEach(old=>{
+      const group=groups().find(item=>String(item.id)===old.dataset.layerGroupId);
+      if(!group){old.remove();return;}
+      const header=document.createElement("div");
+      header.className="bc-layer-group";
+      header.dataset.group=String(group.id);
+      const fold=headerButton("fold",group.collapsed?"Buka group":"Lipat group",()=>{
+        const live=groups().find(item=>item.id===group.id);
+        if(live) live.collapsed=!live.collapsed;
+        updateCourtList();
+      });
+      fold.setAttribute("aria-expanded",String(!group.collapsed));
+      const name=document.createElement("button");
+      name.type="button";
+      name.className="bc-group-name";
+      name.title="Pilih semua dalam "+group.name;
+      const text=document.createElement("span"),count=document.createElement("small");
+      text.textContent=group.name;
+      count.textContent=String(group.tokens.length);
+      name.append(text,count);
+      name.addEventListener("click",()=>{
+        picks.clear();
+        group.tokens.forEach(token=>{if(!picks.tokens.includes(token)) picks.pick(token);});
+      });
+      const rename=headerButton("rename","Tukar nama group",()=>{
+        const next=(prompt("Nama group",group.name)||"").trim(),live=groups().find(item=>item.id===group.id);
+        if(!next||!live||next===live.name) return;
+        live.name=next;
+        render();
+        commitHistory();
+      });
+      const up=headerButton("up","Naikkan group",()=>moveGroup(group.id,-1)),down=headerButton("down","Turunkan group",()=>moveGroup(group.id,1));
+      up.disabled=!neighbour(group.id,-1);
+      down.disabled=!neighbour(group.id,1);
+      header.append(fold,name,rename,up,down);
+      old.replaceWith(header);
+    });
+  }
+
+  /* ---------- Bar pilihan ---------- */
+  let bar,count,many,make,split,clear;
+  const picking=()=>byId("artworkPickMode")?.getAttribute("aria-pressed")==="true";
+  function selection(){
+    const valid=new Set(normalizeArtworkLayerOrder());
+    const chosen=picks.tokens.filter(token=>valid.has(token));
+    return chosen.length?chosen:[...document.querySelectorAll("#courtList .artwork-layer-item.active")].map(row=>row.dataset.layerToken);
+  }
+  function put(el,key,value){if(el[key]!==value) el[key]=value;}
+  function syncBar(){
+    const chosen=selection(),members=chosen.filter(token=>!isSite(token)),group=members.length?groupOf(members[0]):null;
+    const layers=normalizeArtworkLayerOrder().filter(token=>!isSite(token)).length;
+    const whole=!!group&&group.tokens.length===members.length&&members.every(token=>group.tokens.includes(token));
+    put(bar,"hidden",layers<2);
+    put(count,"textContent",members.length>1||picking()?members.length+" dipilih":"");
+    put(many,"hidden",members.length>1&&!picking());
+    put(many,"textContent",picking()?"Selesai":"Pilih beberapa");
+    many.setAttribute("aria-pressed",String(picking()));
+    put(make,"hidden",members.length<2||whole);
+    put(split,"hidden",!members.some(groupOf));
+    put(clear,"hidden",members.length<2);
+    document.querySelectorAll("#courtList .bc-layer-group").forEach(header=>{
+      const item=groups().find(entry=>String(entry.id)===header.dataset.group);
+      header.classList.toggle("is-selected",!!item&&item.tokens.every(token=>chosen.includes(token)));
+    });
+  }
+  function buildBar(){
+    bar=document.createElement("div");
+    bar.id="bcLayerBar";
+    count=document.createElement("span");
+    count.id="bcLayerCount";
+    count.setAttribute("aria-live","polite");
+    const add=(id,label,title,action)=>{
+      const button=document.createElement("button");
+      button.type="button";button.id=id;button.textContent=label;button.title=title;
+      button.addEventListener("click",action);
+      return button;
+    };
+    many=add("bcLayerMany","Pilih beberapa","Tekan beberapa layer untuk dipilih bersama. Di komputer, Shift + klik pun boleh.",()=>{byId("artworkPickMode")?.click();syncBar();});
+    make=add("bcLayerGroup","Group","Gabungkan layer yang dipilih",()=>createGroup(selection()));
+    split=add("bcLayerUngroup","Ungroup","Leraikan group ini",()=>ungroup(selection()));
+    clear=add("bcLayerClear","Clear","Kosongkan pilihan",()=>picks.clear());
+    bar.append(count,many,make,split,clear);
+    byId("courtList").before(bar);
+  }
+
+  function init(){
+    if(byId("bcLayerBar")||!byId("courtList")) return;
+    buildBar();
+    const original=updateCourtList;
+    updateCourtList=function(){
+      original();
+      tidyRows();
+      drawHeaders();
+      syncBar();
+    };
+    // Pilihan pada lukisan hanya menukar class baris, tanpa membina semula senarai.
+    new MutationObserver(syncBar).observe(byId("courtList"),{subtree:true,attributes:true,attributeFilter:["class"]});
+    const measures=byId("measurementLayerCount"),box=document.querySelector("#panelLayers .measure-layer-group");
+    const showMeasures=()=>box.classList.toggle("bc-empty",!parseInt(measures.textContent,10));
+    new MutationObserver(showMeasures).observe(measures,{childList:true,characterData:true,subtree:true});
+    showMeasures();
+    document.addEventListener("keydown",event=>{
+      if(!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=="g"||event.defaultPrevented) return;
+      if(event.target?.closest?.("input,textarea,select,[contenteditable='true']")) return;
+      const chosen=selection();
+      if(event.shiftKey?!chosen.some(groupOf):chosen.filter(token=>!isSite(token)).length<2) return;
+      event.preventDefault();
+      if(event.shiftKey) ungroup(chosen); else createGroup(chosen);
+    },true);
+    updateCourtList();
+  }
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
