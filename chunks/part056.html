@@ -1,0 +1,168 @@
+<script>
+/* PDF: ukuran court dan walkway yang boleh dibaca, legend lebih besar, nombor rujukan dan kaki halaman.
+   Lukisan pada skrin tidak berubah. Label dilukis semula hanya semasa halaman PDF ditangkap. */
+const PDF_DISCLAIMER="Colours shown are as accurate as modern printing techniques allow. Please refer to the colour card or an applied sample.";
+// Nama Sale yang belum dipilih tidak dicetak sebagai "[NAMA SALE]". Panel Project Info masih menunjukkannya.
+function pdfProjectReference(){return buildProjectReference().replace("/[NAMA SALE]","");}
+
+// Tulisan satu warna dalam legend. Dikongsi oleh PDF biasa dan PDF Vector.
+function pdfLegendTexts(item,x,y,width){
+  const ctx=pdfLegendTexts.ctx||(pdfLegendTexts.ctx=document.createElement("canvas").getContext("2d"));
+  const wide=(text,size,bold)=>{ctx.font=`${bold?700:400} ${size}px Arial, Helvetica, sans-serif`;return ctx.measureText(text).width;};
+  const out=[];
+  const add=(text,dy,size,min,bold,color)=>{
+    text=String(text||"");
+    if(!text) return;
+    while(size>min&&wide(text,size,bold)>width) size--;
+    if(wide(text,size,bold)>width){
+      while(text.length>4&&wide(text+"...",size,bold)>width) text=text.slice(0,-1);
+      text=text.trim()+"...";
+    }
+    out.push({text,x,y:y+dy,size,bold,color});
+  };
+  add(item.name,-1,31,24,true,"#111827");
+  if(item.kind==="line"){
+    // Satu baris besar jika muat; jika tidak, dua baris.
+    const details=(item.lineDetails||[]).join(" | ");
+    if(wide(details,24,false)<=width) add(details,39,24,24,false,"#475467");
+    else{
+      let size=22,lines=[];
+      do{
+        lines=[""];
+        details.split(/\s+/).forEach(word=>{
+          const next=(lines.at(-1)+" "+word).trim();
+          if(!lines.at(-1)||wide(next,size,false)<=width) lines[lines.length-1]=next;
+          else lines.push(word);
+        });
+      }while(lines.length>2&&--size>=17);
+      size=Math.max(17,size);
+      if(lines.length>2) lines=[lines[0],lines.slice(1).join(" ")];
+      lines.forEach((line,index)=>add(line,37+index*(size+4),size,17,false,"#475467"));
+    }
+  }else if(state.showColorUsageAreas&&Number.isFinite(item.area)){
+    add(formatArea(item.area),36,25,20,true,"#344054");
+    add(item.usage,67,22,17,false,"#475467");
+  }else add(item.usage,39,24,17,false,"#475467");
+  return out;
+}
+
+(function setupPdfCourtDimensions(){
+  "use strict";
+  const PAGE_W=3268,PAGE_H=1650;   // ruang drawing biasa pada halaman A3 (3508px lebar)
+  const COURT_PX=30,WALK_PX=24;    // kira-kira 3.6 mm dan 2.9 mm atas kertas A3
+  const INK="#111827";
+
+  const base=drawCourtSizeLabels;
+  drawCourtSizeLabels=function(g,court){
+    const start=g.childNodes.length;
+    base.apply(this,arguments);
+    [...g.childNodes].slice(start).forEach(node=>node.setAttribute?.("data-bc-court-size",court.id));
+  };
+
+  const label=text=>{
+    const copy=text.cloneNode(true);
+    copy.querySelectorAll("title").forEach(title=>title.remove());
+    return copy.textContent.replace(/\s*🔒/u,"").trim();
+  };
+  function matrixOf(el){
+    let matrix={a:1,b:0,c:0,d:1,e:0,f:0};
+    for(let node=el;node&&node!==svg;node=node.parentNode) matrix=matrixMultiply(parseSvgTransform(node.getAttribute("transform")),matrix);
+    return matrix;
+  }
+  // Kotak putih pada kedudukan sebenar dalam meter tapak.
+  function pill(text,point,angle,font,kind){
+    if(angle>90.5) angle-=180;
+    if(angle<=-90.5) angle+=180;
+    const w=(text.length*.56+.7)*font,h=font*1.36,rad=angle*Math.PI/180;
+    const bw=Math.abs(w*Math.cos(rad))+Math.abs(h*Math.sin(rad)),bh=Math.abs(w*Math.sin(rad))+Math.abs(h*Math.cos(rad));
+    return {text,x:point.x,y:point.y,angle,font,w,h,kind,box:[point.x-bw/2,point.y-bh/2,point.x+bw/2,point.y+bh/2]};
+  }
+  const hits=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+
+  function plan(){
+    const box=exportArtworkViewBox(),pxPerMeter=Math.min(PAGE_W/box.w,PAGE_H/box.h);
+    const pills=[],lines=[],hidden=[],taken=[];
+    // Label tapak ("40m") sudah ada tempatnya sendiri.
+    [...svg.children].filter(node=>node.tagName==="text"&&!node.classList.contains("walkway-dimension-text")).forEach(node=>{
+      const at=node.getBoundingClientRect(),root=svg.getScreenCTM()?.inverse();
+      if(!root||!at.width) return;
+      const p=(x,y)=>matrixApply(root,x,y),a=p(at.left,at.top),b=p(at.right,at.bottom);
+      taken.push([a.x,a.y,b.x,b.y]);
+    });
+    svg.querySelectorAll(".walkway-dimension-text").forEach(node=>{
+      const text=label(node),matrix=matrixOf(node),font=Math.max(Number(node.getAttribute("font-size"))||0,WALK_PX/pxPerMeter);
+      if(!text) return;
+      const point=matrixApply(matrix,Number(node.getAttribute("x"))||0,Number(node.getAttribute("y"))||0);
+      const item=pill(text,point,Math.atan2(matrix.b,matrix.a)*180/Math.PI,Math.min(font,1.3),"walk");
+      pills.push(item);taken.push(item.box);hidden.push(node);
+    });
+    svg.querySelectorAll(".court-dimension-overlay").forEach(group=>{
+      const old=[...group.children].filter(node=>node.hasAttribute("data-bc-court-size"));
+      const court=state.courts.find(item=>String(item.id)===old[0]?.getAttribute("data-bc-court-size"));
+      const texts=old.filter(node=>node.tagName==="text").map(label);
+      if(!court||texts.length!==2) return;
+      hidden.push(...old);
+      const matrix=matrixOf(group),turn=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+      [[texts[0],court.w,0],[texts[1],court.h,-90]].forEach(([text,side,rotate])=>{
+        const font=Math.min(COURT_PX/pxPerMeter,1.5,side*.62/(text.length*.56+.7));
+        const off=-(font*1.36/2+Math.max(.1,font*.12));
+        const at=along=>matrixApply(matrix,...(rotate?[off,along]:[along,off]));
+        // Jika bertindih dengan label lain, gerakkan di sepanjang sisi court.
+        const options=[.5,.3,.7,.18,.82].map(part=>pill(text,at(side*part),turn+rotate,font,"court"));
+        const item=options.find(option=>!taken.some(other=>hits(option.box,other)))||options[0];
+        pills.push(item);taken.push(item.box);
+        const tip=Math.min(.32,side*.05),half=tip*.45,cross=(along,shift)=>rotate?[off+shift,along]:[along,off+shift];
+        [[0,0,side,0],[0,0,tip,-half],[0,0,tip,half],[side,0,side-tip,-half],[side,0,side-tip,half]].forEach(([a,s,b,t])=>{
+          const [x1,y1]=cross(a,s),[x2,y2]=cross(b,t);
+          lines.push([group,{x1,y1,x2,y2,stroke:INK,"stroke-width":Math.max(.03,1.8/pxPerMeter),"stroke-linecap":"round","pointer-events":"none"}]);
+        });
+      });
+    });
+    return {pills,lines,hidden};
+  }
+
+  function capture(run,withPills){
+    const {pills,lines,hidden}=plan();
+    if(!pills.length) return run(pills);
+    const added=lines.map(([group,attrs])=>group.appendChild(ns("line",attrs)));
+    if(withPills) pills.forEach(item=>{
+      const group=ns("g",{transform:`translate(${item.x} ${item.y}) rotate(${item.angle})`});
+      group.append(ns("rect",{x:-item.w/2,y:-item.h/2,width:item.w,height:item.h,fill:"#ffffff"}));
+      const text=ns("text",{x:0,y:0,"text-anchor":"middle","dominant-baseline":"central",fill:INK,"font-size":item.font,"font-weight":"700"});
+      text.textContent=item.text;
+      group.append(text);
+      svg.append(group);
+      added.push(group);
+    });
+    const places=hidden.map(node=>{const mark=document.createComment("");node.replaceWith(mark);return [mark,node];});
+    // Fungsi asal membaca SVG secara serentak sebelum kembali.
+    try{return run(pills);}finally{
+      places.forEach(([mark,node])=>mark.replaceWith(node));
+      added.forEach(node=>node.remove());
+    }
+  }
+
+  const canvasBase=svgToCanvas;
+  svgToCanvas=function(...args){return capture(()=>canvasBase.apply(this,args),true);};
+  const vectorCanvasBase=svgToCanvasVectorBase;
+  svgToCanvasVectorBase=function(...args){return capture(()=>vectorCanvasBase.apply(this,args),false);};
+  const commandsBase=buildSvgVectorCommands;
+  buildSvgVectorCommands=function(layout){
+    return capture(pills=>{
+      const sx=1190.55/layout.canvasWidth,sy=841.89/layout.canvasHeight,view=exportArtworkViewBox(),scale=layout.drawWidth/view.w;
+      return commandsBase.call(this,layout)+pills.map(item=>{
+        const x=layout.drawX+(item.x-view.x)*scale,y=layout.drawY+(item.y-view.y)*scale,rad=item.angle*Math.PI/180;
+        const corner=(dx,dy)=>pdfNum((x+(dx*Math.cos(rad)-dy*Math.sin(rad))*scale)*sx)+" "+pdfNum(841.89-(y+(dx*Math.sin(rad)+dy*Math.cos(rad))*scale)*sy);
+        const w=item.w/2,h=item.h/2,size=item.font*scale;
+        // Teks berpusat pada titik asal; anjakan garis dasar ikut putaran label.
+        const drop=size*.35,tx=x-Math.sin(rad)*drop,ty=y+Math.cos(rad)*drop;
+        const ctx=pdfLegendTexts.ctx||(pdfLegendTexts.ctx=document.createElement("canvas").getContext("2d"));
+        ctx.font=`700 ${size}px Arial, Helvetica, sans-serif`;
+        const half=ctx.measureText(item.text).width/2,c=Math.cos(rad),s=Math.sin(rad);
+        return `q 1 1 1 rg ${corner(-w,-h)} m ${corner(w,-h)} l ${corner(w,h)} l ${corner(-w,h)} l h f Q\n`+
+          `q 0.067 0.094 0.153 rg BT /F2 ${pdfNum(size*sy)} Tf ${pdfNum(c)} ${pdfNum(-s)} ${pdfNum(s)} ${pdfNum(c)} ${pdfNum((tx-c*half)*sx)} ${pdfNum(841.89-(ty-s*half)*sy)} Tm (${pdfEscapeText(item.text)}) Tj ET Q\n`;
+      }).join("");
+    },false);
+  };
+})();
+</script>

@@ -595,9 +595,14 @@ function courtDimensionLabelOverrides(type){
   };
   function mount(){
     const view=el("bcDimensionView");if(!view||el("bcDimLabelEditor"))return false;
-    const panel=document.createElement("article");panel.id="bcDimLabelEditor";panel.className="bcStandardCard";panel.style.cssText="max-width:1050px;margin-bottom:14px";
-    panel.innerHTML='<h3 style="margin:0;font-size:16px">Edit Court Dimension Values</h3><p style="font-size:11px;color:#667085;line-height:1.6">Edit angka dan unit yang dipaparkan pada lukisan standard dalam PDF. Ini hanya mengubah label rujukan, bukan kedudukan garisan atau skala geometri. Pastikan nilai baharu tepat sebelum digunakan.</p><label style="display:block;font-size:11px">Jenis court<select id="bcDimLabelType" style="display:block;margin:5px 0 12px;max-width:320px"></select></label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start"><div><canvas id="bcDimLabelCanvas" style="width:100%;height:auto;border:1px solid #d0d5dd;border-radius:6px;display:block"></canvas><p style="font-size:10px;color:#667085">Live preview label. Lakaran standard tidak berubah.</p></div><div><div id="bcDimLabelFields" class="bcStandardFields" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0"></div><div class="bcStandardActions" style="flex-wrap:wrap"><button type="button" class="bcBtn primary" id="bcDimLabelSave">Save Dimensions</button><button type="button" class="bcBtn" id="bcDimLabelReset">Reset Court</button></div><p id="bcDimLabelStatus" role="status" style="font-size:11px;margin-top:8px"></p></div></div><p style="font-size:10px;color:#667085">Disimpan dalam browser ini, untuk Detailed Dimensions pada lakaran rujukan standard. Untuk pulangkan nilai asal, kosongkan medan atau tekan Reset Court. Label pada layout custom/project dan Overall Dimensions tidak ditukar.</p>';
-    view.insertBefore(panel,view.querySelector("article"));
+    const panel=document.createElement("article");panel.id="bcDimLabelEditor";panel.className="bcd-card";
+    panel.innerHTML='<header><h3>Angka pada lukisan rujukan</h3></header><p class="bcd-hint">Tukar angka yang dicetak pada rujukan Detailed. Garisan dan skala lukisan tidak berubah.</p>'+
+      '<div class="bcd-pick"><label>Jenis court<select id="bcDimLabelType"></select></label></div>'+
+      '<canvas id="bcDimLabelCanvas" role="img" aria-label="Contoh lukisan rujukan"></canvas>'+
+      '<div id="bcDimLabelFields" class="bcd-values"></div>'+
+      '<p class="bcd-hint">Disimpan dalam browser ini. Kosongkan satu medan untuk kembali kepada nilai asal. Rujukan Overall dan court custom tidak terlibat.</p>'+
+      '<div class="bcd-actions"><p id="bcDimLabelStatus" role="status"></p><button type="button" class="bcBtn" id="bcDimLabelReset">Reset Court</button><button type="button" class="bcBtn primary" id="bcDimLabelSave">Save Dimensions</button></div>';
+    (view.querySelector(".bcd-main")||view).appendChild(panel);
     const select=el("bcDimLabelType"),fields=el("bcDimLabelFields"),canvas=el("bcDimLabelCanvas"),status=el("bcDimLabelStatus");
     Object.keys(BINA_PDF_COURT_REFERENCE).forEach(type=>{
       const o=document.createElement("option");o.value=type;o.textContent=typeof COURT_TYPES!=="undefined"&&COURT_TYPES[type]?.name||type.replace(/_/g," ").replace(/\b\w/g,x=>x.toUpperCase());select.appendChild(o);
@@ -626,7 +631,7 @@ function courtDimensionLabelOverrides(type){
       fields.replaceChildren();
       original.forEach((value,i)=>{
         const label=document.createElement("label"),input=document.createElement("input");
-        label.textContent=(names[type]?.[i]||"Dimension "+(i+1))+" ("+value+")";
+        const name=document.createElement("span");name.textContent=names[type]?.[i]||"Dimension "+(i+1);label.append(name);label.title="Nilai asal: "+value;
         input.type="text";input.dataset.index=String(i);input.maxLength=40;input.placeholder=value;input.value=saved[i]||value;
         input.addEventListener("input",()=>{message("Perubahan belum disimpan.");preview()});label.appendChild(input);fields.appendChild(label);
       });
