@@ -1,0 +1,218 @@
+<style id="bcSidePanelStyle">
+/* =====================================================================
+   Panel kiri: satu senarai kemas dengan ikon dan ringkasan semasa.
+   Lapisan paparan sahaja. Id, event dan state asal tidak diubah.
+   ===================================================================== */
+#mainSidebar .sidebar-panel{
+  margin:0;padding:0;border:1px solid var(--bc-line);border-top-width:0;border-radius:0;background:#fff;box-shadow:none;transition:none}
+#mainSidebar .sidebar-panel.bc-first{border-top-width:1px;border-radius:12px 12px 0 0}
+#mainSidebar .sidebar-panel.bc-last{border-radius:0 0 12px 12px}
+#mainSidebar #panelProjectActions{margin-top:12px;border-top-width:1px;border-radius:12px}
+#mainSidebar .sidebar-panel>.sidebar-panel-heading{
+  display:flex;align-items:center;gap:11px;margin:0;padding:9px 38px 9px 11px;min-height:54px;color:#152033;transition:background .15s ease}
+#mainSidebar .sidebar-panel>.sidebar-panel-heading:hover{background:#f6f9fc}
+#mainSidebar .sidebar-panel>.sidebar-panel-heading:focus-visible{border-radius:inherit;box-shadow:inset 0 0 0 2px var(--accent)}
+.bc-panel-ico{display:flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:#f0f3f7;color:#475467}
+.bc-panel-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bc-panel-title{font-size:13.5px;font-weight:700;line-height:1.25}
+.bc-panel-sum{font-size:12px;font-weight:500;line-height:1.3;color:#667085;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-panel-sum:empty{display:none}
+#mainSidebar .sidebar-panel .sidebar-panel-chevron{right:10px;font-size:0;background:none}
+#mainSidebar .sidebar-panel .sidebar-panel-chevron::before{
+  content:"";width:7px;height:7px;margin-top:-3px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+#mainSidebar .sidebar-panel.is-open>.sidebar-panel-heading{background:var(--bc-soft);color:var(--accent)}
+#mainSidebar .sidebar-panel.is-open .bc-panel-ico{background:var(--accent);color:#fff}
+#mainSidebar .sidebar-panel.is-open .sidebar-panel-chevron{color:var(--accent)}
+#mainSidebar .sidebar-panel>.sidebar-panel-body{padding:13px 12px 14px;border-top:1px solid var(--bc-line)}
+#mainSidebar .sidebar-panel>.sidebar-panel-body>label:first-child{margin-top:0}
+#mainSidebar .sidebar-panel.bc-first>.sidebar-panel-heading{border-radius:11px 11px 0 0}
+#mainSidebar .sidebar-panel.bc-last.is-collapsed>.sidebar-panel-heading{border-radius:0 0 11px 11px}
+#panelProjectActions .bc-panel-ico{background:none;color:#98a2b3}
+#panelProjectActions .bc-panel-title{font-weight:600;color:#475467}
+#panelProjectActions .footer-note{display:none}
+
+/* ---------- Suis: Display dan Site ---------- */
+#panelView .sidebar-view-grid{display:block}
+.bc-switch-group+.bc-switch-group{margin-top:14px}
+.bc-switch-title{margin:0 0 2px;font-size:11.5px;font-weight:700;color:#667085}
+#mainSidebar .inline.bc-switch{
+  display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:12px;
+  min-height:38px;margin:0!important;padding:5px 0;border:0;border-radius:0;background:none;cursor:pointer}
+#mainSidebar .inline.bc-switch[style*="none"]{display:none}
+#mainSidebar .inline.bc-switch+.inline.bc-switch{border-top:1px solid #edf0f4}
+#mainSidebar .inline.bc-switch>span{flex:1;min-width:0;font-size:13px;font-weight:500!important;line-height:1.35;color:#344054}
+#mainSidebar .bc-switch>input[type=checkbox]{
+  -webkit-appearance:none;appearance:none;position:relative;flex:0 0 34px;width:34px;min-width:34px;height:20px;min-height:20px;margin:0;padding:0;
+  border:0;border-radius:10px;background:#c5cedb;cursor:pointer;transition:background .15s ease}
+#mainSidebar .bc-switch>input[type=checkbox]::before{
+  content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 2px rgba(15,23,42,.3);transition:transform .15s ease}
+#mainSidebar .bc-switch>input[type=checkbox]:checked{background:var(--accent)}
+#mainSidebar .bc-switch>input[type=checkbox]:checked::before{transform:translateX(14px)}
+#mainSidebar .bc-switch>input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#mainSidebar .bc-switch>input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+#panelSite div:has(>.bc-switch>#bcClipCourtsToSite){margin:8px 0 2px!important;padding:0!important;border:0!important;background:none!important}
+#mainSidebar #walkwayCornerRadiusWrap{margin:2px 0 6px!important;max-width:none!important}
+
+/* ---------- Layers ---------- */
+#panelLayers .layer-group-toolbar{margin:0 0 10px;padding:0;border:0;border-radius:0;background:none}
+#panelLayers .layer-group-toolbar[hidden]{display:none}
+#panelLayers .court-list{max-height:none}
+#panelLayers .artwork-layer-item{
+  margin:0;padding:8px 4px;border:0;border-top:1px solid #edf0f4;border-radius:0;box-shadow:none;background:none;gap:6px}
+#panelLayers .artwork-layer-item:first-child{border-top-color:transparent}
+#panelLayers .artwork-layer-item:hover{background:#f6f9fc}
+#panelLayers .artwork-layer-item.active{background:var(--bc-soft);border-radius:8px;border-top-color:transparent}
+#panelLayers .artwork-layer-item.active+.artwork-layer-item{border-top-color:transparent}
+#panelLayers .artwork-layer-item.layer-target{border-top:3px solid var(--accent)}
+#panelLayers .artwork-layer-item.layer-group-member{border-left:3px solid #9db4cf}
+#panelLayers .layer-handle{border:0;background:none;color:#98a2b3}
+#panelLayers .layer-main{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center}
+#panelLayers .layer-group-select{grid-row:1/3;width:18px!important;min-width:18px!important;height:18px!important;min-height:18px!important;margin:0!important;line-height:16px!important}
+#panelLayers .layer-group-select.is-selected{background:var(--accent)!important;border-color:var(--accent)!important}
+#panelLayers .layer-name{grid-column:2;font-size:13px}
+#panelLayers .layer-meta{grid-column:2;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panelLayers .layer-actions button{border-color:transparent;background:none}
+#panelLayers .layer-actions button:hover{background:#e8eef5}
+#panelLayers .layer-actions .lock-active{background:#fff4d6;border-color:#f5c542}
+#panelLayers .measure-layer-group{margin-top:10px;padding-top:4px;border-top:1px solid var(--bc-line)}
+#panelLayers .measure-layer-header{padding:9px 4px;border:0;background:none;color:#344054}
+#panelLayers .measure-layer-header>span:first-child::before{
+  content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 2px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+#panelLayers .measure-layer-group:has(.measure-layer-body.collapsed) .measure-layer-header>span:first-child::before{transform:rotate(-45deg)}
+</style>
+<script>
+(function setupSidePanel(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const PANELS={
+    bcProjectInfoPanel:["Project Info",'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'],
+    panelSite:["Site",'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8" y="8" width="8" height="8"/>'],
+    panelAddCourt:["Add Court",'<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.5"/>'],
+    panelLayers:["Layers",'<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>'],
+    panelView:["Display",'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+    panelProjectActions:["Reset Project",'<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3v5h5"/>']
+  };
+  const GROUPS=[
+    ["Bantuan lukisan",{showGrid:"",showRulers:"Ruler",smartGuides:"Smart Guides",overlayMode:"Line court bertindih"}],
+    ["Ukuran",{showSiteSizes:"Saiz tapak",showCourtSizes:"Saiz court",showWalkwaySizes:"Ukuran walkway",showColorUsageAreas:"",
+      showFutsalStandardDetailSizes:"Ukuran detail futsal"}],
+    ["Court dan walkway",{centerNetViewToggle:"Net tengah",showFutsalSubstitutionZone:"Substitution Zone futsal",walkwayRoundCorners:"Bucu bundar"}]
+  ];
+
+  function setText(el,text){if(el && el.textContent!==text) el.textContent=text;}
+  // Sesetengah label ditulis semula oleh kod asal; kemaskan setiap kali ia berubah.
+  function keepText(el,fix){
+    if(!el) return;
+    const apply=()=>setText(el,fix(el.textContent));
+    apply();
+    new MutationObserver(apply).observe(el,{childList:true,characterData:true,subtree:true});
+  }
+
+  function buildHeadings(){
+    Object.entries(PANELS).forEach(([id,[title,path]])=>{
+      const heading=byId(id)?.querySelector(":scope>.sidebar-panel-heading");
+      if(!heading) return;
+      [...heading.childNodes].forEach(node=>{
+        if(!node.classList?.contains("sidebar-panel-chevron")) node.remove();
+      });
+      heading.insertAdjacentHTML("afterbegin",
+        '<span class="bc-panel-ico"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg></span>'+
+        '<span class="bc-panel-text"><span class="bc-panel-title">'+title+'</span><span class="bc-panel-sum"></span></span>');
+    });
+    byId("bcProjectInfoPanel")?.classList.add("bc-first");
+    byId("panelView")?.classList.add("bc-last");
+  }
+
+  // Seluruh baris boleh ditekan, bukan kotak kecil sahaja.
+  function makeSwitch(input,label){
+    const row=input?.closest(".inline");
+    if(!row || row.classList.contains("bc-switch")) return null;
+    const text=row.querySelector("span");
+    row.classList.add("bc-switch");
+    if(text){
+      if(!row.title) row.title=text.textContent.trim();
+      if(label) setText(text,label);
+      if(!input.getAttribute("aria-label") && row.tagName!=="LABEL" && !text.id) input.setAttribute("aria-label",text.textContent.trim());
+      if(text.id) input.setAttribute("aria-labelledby",text.id);
+    }
+    if(row.tagName!=="LABEL") row.addEventListener("click",event=>{
+      if(event.target!==input && !event.target.closest("label,button,select,input")) input.click();
+    });
+    return row;
+  }
+
+  function buildDisplay(){
+    const grid=document.querySelector("#panelView .sidebar-view-grid");
+    if(!grid) return;
+    const fragment=document.createDocumentFragment();
+    GROUPS.forEach(([title,items])=>{
+      const box=document.createElement("div");
+      box.className="bc-switch-group";
+      box.setAttribute("role","group");
+      box.setAttribute("aria-label",title);
+      box.innerHTML='<div class="bc-switch-title">'+title+'</div>';
+      Object.entries(items).forEach(([id,label])=>{
+        const row=makeSwitch(byId(id),label);
+        if(row) box.appendChild(row);
+      });
+      fragment.appendChild(box);
+    });
+    const radius=byId("walkwayCornerRadiusWrap");
+    if(radius) fragment.lastChild.appendChild(radius);
+    grid.prepend(fragment);
+    keepText(byId("gridUnitLabel"),text=>text.replace(/^Paparkan grid/,"Grid"));
+    keepText(byId("colorUsageToggleLabel"),text=>text.replace(/^View keluasan penggunaan setiap warna \(([^,)]+).*$/,"Keluasan setiap warna ($1)"));
+  }
+
+  function siteSummary(){
+    const unit=currentLengthUnit();
+    if(state.siteShapeMode==="custom"){
+      const area=(byId("siteAreaBadge")?.textContent||"").split(": ").pop();
+      return parseFloat(area)>0?area:"Bentuk belum dilukis";
+    }
+    if(state.siteShapeMode==="circle") return "Bulatan Ø "+formatLengthInput(state.siteW)+" "+unit;
+    return formatLengthInput(state.siteW)+" × "+formatLengthInput(state.siteH)+" "+unit;
+  }
+  function summaries(){
+    const courts=state.courts.length;
+    const layers=document.querySelectorAll("#courtList .artwork-layer-item").length;
+    const active=[...document.querySelectorAll("#panelView .bc-switch>input:checked")].filter(input=>input.parentElement.style.display!=="none").length;
+    return {
+      bcProjectInfoPanel:[state.projectSalesName,state.projectReferenceNo&&"Ref "+state.projectReferenceNo].filter(Boolean).join(" · "),
+      panelSite:siteSummary(),
+      panelAddCourt:courts?courts+" court dalam lukisan":"Belum ada court",
+      panelLayers:layers+" layer",
+      panelView:active+" paparan aktif",
+      panelProjectActions:""
+    };
+  }
+  let queued=false;
+  function refresh(){
+    if(queued) return;
+    queued=true;
+    setTimeout(()=>{
+      queued=false;
+      Object.entries(summaries()).forEach(([id,text])=>setText(byId(id)?.querySelector(".bc-panel-sum"),text));
+    },30);
+  }
+
+  function init(){
+    if(document.querySelector(".bc-panel-title")) return;
+    buildHeadings();
+    buildDisplay();
+    makeSwitch(byId("showCustomSiteEdgeSizes"),"Ukuran setiap sisi");
+    makeSwitch(byId("bcClipCourtsToSite"),"Clip to Site");
+    keepText(document.querySelector("#measurementLayerToggle>span"),()=>"Measurements");
+    // Ringkasan ikut lukisan: kedua-dua elemen ini ditulis semula pada setiap render.
+    const watch=new MutationObserver(refresh);
+    [byId("courtList"),byId("siteAreaBadge")].forEach(el=>el&&watch.observe(el,{childList:true,characterData:true,subtree:true}));
+    ["change","input"].forEach(type=>document.addEventListener(type,refresh));
+    refresh();
+  }
+  // Selepas part043 (setTimeout 0) memindahkan Maklumat Projek ke dalam panel.
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
