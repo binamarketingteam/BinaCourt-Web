@@ -1,0 +1,328 @@
+<style id="bcDashStyle">
+/* =====================================================================
+   Dashboard: gaya sama dengan Designer (bar putih, satu font, teks jelas)
+   dan menu laci pada telefon. Data dan event asal tidak berubah.
+   ===================================================================== */
+#bcDash,#bcProjectModal,.bcTplModal{font-family:Inter,Arial,sans-serif;font-size:13.5px}
+:is(#bcDash,#bcProjectModal,.bcTplModal) :is(button,input,select,textarea){font-family:inherit}
+#bcDash{grid-template-rows:64px minmax(0,1fr)}
+#bcDash :is(button,a,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Bar atas */
+#bcDash .bcTop{gap:10px;padding:0 20px;border-bottom:1px solid var(--bc-line);background:#fff;color:#152033;box-shadow:none}
+#bcDash .bcBrand{gap:10px;min-width:0}
+#bcDash .bcMark{width:38px;height:38px;border-radius:9px}
+#bcDash .bcBrandName{font-size:21px;font-weight:800;letter-spacing:-.5px;color:#0d3f75}
+#bcDash .bcBrandTag{display:none}
+#bcDash .bcTopRight{margin-left:auto}
+#bcDash :is(.bcPill,#bcSaveState){padding:6px 11px;border:0;border-radius:99px;background:#eef1f5;color:#475467;font-size:12px;font-weight:600}
+#bcDash #bcSaveState.ok{background:#e7f6ee;color:#067647}
+#bcDash #bcSaveState.warn{background:#fff3d6;color:#8a5a00}
+#bcDash #bcOpenDesigner{min-height:38px;padding:0 15px!important;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:13px!important;font-weight:600}
+#bcDash #bcOpenDesigner:hover{background:#0a4a8b}
+#bcDash #bcMenuButton{display:none;place-items:center;flex:0 0 42px;width:42px!important;height:42px;padding:0!important;border:1px solid var(--bc-line);background:#fff;color:#344054}
+#bcMenuButton svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+
+/* Menu kiri */
+#bcDash .bcBody{grid-template-columns:216px minmax(0,1fr)}
+#bcDash .bcSide{padding:14px 10px}
+#bcDash .bcNav{gap:2px}
+#bcDash .bcNav button{min-height:40px;padding:0 12px;border-radius:9px;font-size:13.5px;font-weight:600;color:#344054}
+#bcDash .bcNav button[hidden]{display:none}
+#bcDash .bcNav button.active{background:var(--bc-soft);color:var(--accent)}
+#bcDash .bcNav svg{width:18px;height:18px;flex:0 0 18px}
+.bcNavLabel{padding:14px 12px 5px;font-size:12px;font-weight:600;color:#667085}
+
+/* Tajuk halaman dan butang */
+#bcDash .bcMain{padding:24px 28px 40px}
+#bcDash :is(.bcHead,.bcAdminViewHead,.bcTplHead){align-items:center;margin-bottom:18px}
+#bcDash :is(.bcHead,.bcAdminViewHead,.bcTplHead) h2{font-size:23px;font-weight:700}
+#bcDash :is(.bcHead,.bcAdminViewHead,.bcTplHead) p{max-width:70ch;font-size:13px;line-height:1.5}
+:is(#bcDash,#bcProjectModal,.bcTplModal) .bcBtn{min-height:36px;padding:0 14px!important;font-size:13px!important;font-weight:600!important}
+:is(#bcDash,#bcProjectModal,.bcTplModal) .bcBtn:not(.primary):not(.danger):not(.bcV2Danger):not(.bcV2Warn):hover{border-color:#9db4cf!important;background:#f6f9fc!important}
+#bcDash .bcBtn.primary:hover{background:#0a4a8b!important}
+#bcProjectModal label.bcBtn{display:grid;place-items:center}
+
+/* Halaman utama */
+#bcDash .bcHero{min-height:0;padding:26px 30px;border-radius:14px;background:#0d3f75;box-shadow:none}
+#bcDash .bcHero h2{font-size:15px;color:#c9dcf0}
+#bcDash .bcHero strong{margin-top:4px;font-size:32px;font-weight:800;letter-spacing:-1px}
+#bcDash .bcHero p{margin-top:8px;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:#c9dcf0}
+#bcDash .bcHeroLine{display:none}
+#bcDash .bcHero::before{width:210px;height:auto;right:30px;top:18px;bottom:18px;border:3px solid #ffffff38;transform:none}
+#bcDash .bcHero::after{width:44px;height:44px;right:113px;top:calc(50% - 25px);bottom:auto;border:3px solid #ffffff38;border-radius:50%;transform:none}
+#bcDash .bcV2Continue{margin-top:14px;padding:14px 18px;border-color:var(--bc-line);background:#fff;box-shadow:none}
+#bcDash .bcV2Continue b{font-size:14.5px;overflow-wrap:anywhere}
+#bcDash .bcV2Continue b::before{content:"Sambung projek terakhir";display:block;margin-bottom:3px;font-size:12px;font-weight:600;color:var(--accent)}
+#bcDash .bcV2Continue span{font-size:12.5px}
+#bcDash .bcQuick{gap:12px;margin-top:14px}
+#bcDash .bcQuick button{display:grid;grid-template-columns:42px minmax(0,1fr);align-content:center;column-gap:13px;min-height:84px;padding:14px 16px;text-align:left;box-shadow:none}
+#bcDash .bcQuick button:hover{transform:none;border-color:#9db4cf;background:#f8fafd;box-shadow:none}
+#bcDash .bcQuick svg{grid-row:1/3;align-self:center;width:42px;height:42px;margin:0;padding:10px;box-sizing:border-box;border-radius:11px;background:var(--bc-soft);stroke:var(--accent);stroke-width:2}
+#bcDash .bcQuick b{align-self:end;font-size:14px;font-weight:600}
+#bcDash .bcQuick span{align-self:start;margin-top:3px;font-size:12.5px;font-weight:400}
+#bcDash .bcStats{gap:0;margin-top:14px;border:1px solid var(--bc-line);border-radius:14px;background:#fff}
+#bcDash .bcStat{border:0;border-left:1px solid #edf0f4;border-radius:0;background:none;padding:14px 18px}
+#bcDash .bcStat:first-child{border-left:0}
+#bcDash .bcStat b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+#bcDash .bcStat span{font-size:12.5px}
+#bcDash .bcV2Recent{margin-top:24px}
+#bcDash .bcV2RecentHead h3{font-size:16px}
+#bcDash .bcV2RecentGrid{gap:12px}
+#bcDash .bcV2RecentCard{border-color:var(--bc-line);box-shadow:none}
+#bcDash .bcV2RecentCard:hover,#bcDash :is(.bcCard,.bcTplCard):hover{transform:none;border-color:#9db4cf;box-shadow:0 6px 16px #0f264212}
+#bcDash .bcV2RecentThumb{height:92px}
+#bcDash .bcV2RecentBody{padding:10px 12px 12px}
+#bcDash .bcV2RecentBody b{font-size:13px;font-weight:600}
+#bcDash .bcV2RecentBody span{font-size:12px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Gambar projek. Tanpa gambar: lukisan court ringkas. */
+#bcDash :is(.bcThumb,.bcV2RecentThumb,.bcTplPreview){background:#e9eff7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cg fill='none' stroke='%239db4cf' stroke-width='1.6'%3E%3Crect x='1' y='1' width='118' height='58'/%3E%3Cpath d='M60 1v58M1 17h20v26H1M119 17H99v26h20'/%3E%3Ccircle cx='60' cy='30' r='10'/%3E%3C/g%3E%3C/svg%3E") center/auto 58% no-repeat}
+#bcDash .bcThumb::after,#bcDash .bcTplPreviewFallback{display:none}
+#bcDash :is(.bcThumb,.bcV2RecentThumb,.bcTplPreview) img{position:relative;background:#fff;object-fit:contain}
+
+/* Senarai projek */
+#bcDash :is(.bcFilters,.bcTplFilters){display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0;border:0;background:none}
+#bcDash :is(.bcFilters,.bcTplFilters)>select{flex:0 1 auto;width:auto;min-width:0;max-width:134px;padding:0 4px!important}
+#bcDash :is(.bcFilters,.bcTplFilters)>input{flex:1 1 180px;width:auto}
+#bcDash :is(.bcFilters,.bcTplFilters)>:is(input,select),#bcDash .bcPanel :is(input:not([type=checkbox]),select){height:40px;margin:0;padding:0 8px;border:1px solid var(--bc-line);border-radius:9px;background-color:#fff;color:#152033;font-size:13.5px;font-weight:500}
+.bcCheck{display:flex;align-items:center;gap:8px;min-height:40px;margin:0;padding:0 4px;color:#344054;font-size:13px;font-weight:600;cursor:pointer}
+.bcCheck input{width:17px!important;height:17px!important;margin:0;accent-color:var(--accent)}
+#bcDash :is(.bcV2FilterSummary,.bcTplSummary){flex:1 0 100%;padding:2px 0 0;font-size:12.5px}
+#bcDash .bcGrid,#bcDash .bcTplGrid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+#bcDash :is(.bcCard,.bcTplCard){border-color:var(--bc-line);box-shadow:none}
+#bcDash .bcCard{display:flex;flex-direction:column}
+#bcDash .bcCardBody{flex:1;display:flex;flex-direction:column;padding:14px 16px 16px}
+#bcDash .bcRef{font-size:12px;font-weight:600;letter-spacing:0;color:#667085;overflow-wrap:anywhere}
+#bcDash .bcTitle{min-height:0;margin-top:3px;font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
+#bcDash .bcMeta{font-size:12.5px;font-variant-numeric:tabular-nums}
+#bcDash .bcStatus{padding:4px 10px;font-size:12px;font-weight:600}
+#bcDash .bcStatus.draft{background:#eef1f5;color:#475467}
+#bcDash :is(.bcV2Chip,.bcTplChip){padding:3px 8px;font-size:11.5px;font-weight:600}
+#bcDash .bcV2Chip:empty{display:none}
+#bcDash .bcCardBtns{margin-top:auto;padding-top:14px}
+#bcDash .bcCardBtns button{padding:0 6px!important;font-size:13px!important}
+#bcDash .bcEmpty,#bcDash .bcTplEmpty{font-size:13.5px;line-height:1.6}
+
+/* Template, bahan, tetapan, management */
+#bcDash .bcTplName{font-size:15px;font-weight:700}
+#bcDash :is(.bcTplDesc,.bcTplCourtTypes){font-size:12.5px}
+#bcDash .bcTplBtns button{padding:0 10px!important;font-size:12.5px!important}
+#bcDash .bcPanel{border-color:var(--bc-line);padding:20px;font-size:13.5px}
+#bcDash .bcPanel h3{font-size:15px}
+#bcDash .bcPanel p{font-size:13px!important;line-height:1.6}
+#bcDash .bcForm label{font-size:12.5px;font-weight:600}
+#bcDash .bcForm{align-items:end}
+#bcDash .bcMaterialRow{font-size:13px}
+#bcDash .bcMaterialRow small{font-size:12px;color:#667085}
+#bcDash .bcSetting b{font-size:13.5px;font-weight:600}
+#bcDash .bcSetting span{font-size:12.5px;line-height:1.5}
+#bcDash .bcSetting:first-child{border-top:0}
+#bcDash .bcSetting>div:first-child{flex:1 1 170px;min-width:0}
+#bcDash .bcSetting>:last-child:not(:first-child){flex:0 0 auto}
+#bcDash .bcToggle{accent-color:var(--accent)}
+#bcDash .bcBanner{font-size:13px}
+#bcDash .bcV2HealthLog{font-size:12px}
+#bcDash .bcMgmtKpi span,#bcDash .bcMgmtTable th{font-size:12px;letter-spacing:0;text-transform:none}
+#bcDash :is(.bcMgmtTable,.bcBarRow,.bcMgmtEmpty){font-size:13px}
+#bcDash .bcMgmtBadge{font-size:11.5px;font-weight:600}
+#bcDash .bcMgmtPanel{overflow-x:auto}
+#bcDash .bcMgmtPanel h3{font-size:15px}
+
+/* Tetingkap projek dan template */
+#bcProjectModal .bcModalHead p,.bcTplModal .bcTplModalHead p{font-size:12.5px}
+#bcProjectModal .bcListItem{font-size:12.5px}
+#bcProjectModal .bcPanel label:not(.bcBtn){font-size:12.5px!important;font-weight:600}
+#bcProjectModal .bcPanel>p{font-size:12.5px!important}
+.bcTplModal .bcTplForm label{font-size:12.5px}
+.bcTplModal .bcTplForm :is(input,select,textarea){font:500 13.5px Inter,Arial,sans-serif}
+.bcTplModal .bcTplSize{font-size:12px}
+
+/* Court Dimension */
+.bcd-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start;max-width:1200px}
+.bcd-main{display:grid;gap:16px;min-width:0}
+.bcd-card{border:1px solid var(--bc-line);border-radius:14px;padding:18px 20px 20px;background:#fff}
+.bcd-card header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:0;border:0;background:none;box-shadow:none;position:static}
+.bcd-card h3{margin:0;font-size:16px}
+.bcd-hint{margin:12px 0 0;font-size:12.5px;line-height:1.55;color:#667085}
+header+.bcd-hint{margin-top:0}
+.bcd-switch{display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 14px;border-radius:10px;background:#f4f7fb;cursor:pointer}
+.bcd-switch b{display:block;font-size:13.5px;font-weight:600;color:#152033}
+.bcd-switch small{display:block;margin-top:2px;font-size:12.5px;font-weight:400;color:#667085}
+#bcDimensionView .bcd-switch input{appearance:none;-webkit-appearance:none;flex:0 0 38px;width:38px;height:22px;margin:0;padding:0;border:0;border-radius:99px;background:#c3ccd8;position:relative;cursor:pointer}
+.bcd-switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+#bcDimensionView .bcd-switch input:checked{background:var(--accent)}
+.bcd-switch input:checked::after{transform:translateX(16px)}
+.bcd-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+#bcDimensionView :is(.bcd-fields,.bcd-futsal) label{display:block;margin:0;font-size:12.5px;font-weight:600;color:#475467}
+#bcDimensionView select{display:block;width:100%;height:40px;margin:7px 0 0;padding:0 11px;border:1px solid var(--bc-line);border-radius:9px;background-color:#fff;color:#152033;font-size:13.5px;font-weight:500}
+#bcDimensionView select:disabled{background-color:#f6f8fb;color:#98a2b3}
+.bcd-pick{max-width:300px;margin:14px 0}
+#bcDimLabelCanvas{display:block;width:100%;height:auto;border:1px solid var(--bc-line);border-radius:10px;background:#fff}
+.bcd-values{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:16px}
+#bcDimensionView :is(.bcd-values,.bcd-pick) label{display:block;min-width:0;margin:0;font-size:12.5px;font-weight:600;color:#475467}
+.bcd-values span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bcDimensionView .bcd-values input{width:100%;height:40px;margin:6px 0 0;padding:0 11px;box-sizing:border-box;border:1px solid var(--bc-line);border-radius:9px;background:#fff;color:#152033;font-size:13.5px;font-weight:500}
+.bcd-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
+.bcd-actions p{flex:1 1 180px;margin:0;font-size:13px;font-weight:600}
+.bcd-types{margin-top:10px}
+#bcDimensionView .bcd-types label{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:12px;margin:0;padding:6px 0;border-top:1px solid #edf0f4;font-size:13.5px;font-weight:500;color:#152033}
+#bcDimensionView .bcd-types select{height:36px;margin:0}
+#bcDimensionView .bcd-types select.is-set{border-color:var(--accent);background-color:var(--bc-soft);font-weight:600}
+.bcd-futsal{margin-top:14px;padding:14px;border-radius:10px;background:#f4f7fb}
+.bcd-futsal .bcd-hint{margin-top:8px}
+.bcd-status{grid-column:1/-1;justify-self:start;position:sticky;bottom:-20px;margin:0;padding:10px 16px;border:1px solid #b7e2c8;border-radius:10px;background:#f0faf4;font-size:13px;font-weight:600;color:#067647}
+.bcd-status:empty{display:none}
+
+/* Colour Library */
+#bcColoursView .bcBrandTabs{flex-wrap:wrap;gap:6px;margin-bottom:16px}
+#bcColoursView .bcBrandTabs button{min-height:38px;padding:0 16px!important;border-color:var(--bc-line)!important;font-size:13px;font-weight:600}
+#bcColoursView .bcBrandTabs button.active{border-color:var(--accent)!important;background:var(--accent)!important}
+#bcColoursView .bcColourLayout{grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+#bcColoursView .bcColourGrid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+#bcColoursView .bcColourCard{border-color:var(--bc-line);border-radius:12px}
+#bcColoursView .bcColourSwatch{height:84px}
+#bcColoursView .bcColourFav{display:grid;place-items:center;top:8px;right:8px;width:32px!important;height:32px;border-radius:9px;color:#475467;font-size:16px!important;line-height:1}
+#bcColoursView .bcColourFav[aria-pressed=true]{color:#b87900}
+#bcColoursView .bcColourInfo{padding:10px 12px 12px}
+#bcColoursView .bcColourInfo b{font-size:13.5px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#bcColoursView .bcColourInfo small{display:block;margin-top:2px;font-size:12px;font-variant-numeric:tabular-nums}
+#bcColoursView .bcColourBtns{flex-wrap:wrap;margin-top:9px}
+#bcColoursView .bcColourBtns:empty{display:none}
+#bcColoursView .bcColourBtns button{flex:1 1 auto;min-height:32px;padding:0 8px!important;font-size:12px!important}
+#bcColoursView .bcColourForm{padding:16px;border-color:var(--bc-line);border-radius:14px}
+#bcColoursView .bcColourForm h3{margin:0 0 10px;font-size:14px}
+#bcColoursView .bcMiniSwatches+h3{margin-top:16px}
+#bcColoursView .bcColourForm label{display:block;margin:0 0 10px;font-size:12.5px;font-weight:600;color:#475467}
+#bcColoursView .bcColourForm .row{grid-template-columns:minmax(0,1fr);gap:0}
+#bcColoursView .bcColourForm input{height:40px;margin:6px 0 0;padding:0 11px;border:1px solid var(--bc-line);border-radius:9px;background:#fff;color:#152033;font-size:13.5px;font-weight:500}
+.bccl-hex{display:flex;gap:8px}
+#bcColoursView .bccl-hex input[type=color]{flex:0 0 46px;width:46px;padding:4px}
+#bcColoursView .bcColourForm .bcBtn.primary{width:100%!important}
+#bcColoursView :is(.bcColourForm,.bcMiniSwatches) small{font-size:12.5px;color:#667085}
+#bcColoursView .bcMiniSwatch{width:32px;height:32px;cursor:default}
+#bcColoursView .bcPairing{padding:10px 0}
+#bcColoursView .bcPairing b{font-size:13px;font-weight:600}
+#bcColoursView .bcPairingActions{flex-wrap:wrap}
+#bcColoursView .bcPairingActions button{min-height:32px;padding:0 10px!important;font-size:12px!important}
+#bcPairAdmin:not([hidden]){margin-top:14px;padding-top:14px;border-top:1px solid #edf0f4}
+
+@media(max-width:1200px){#bcDash .bcQuick{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:1050px){
+  #bcColoursView .bcColourLayout,.bcd-body{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  #bcDash{grid-template-rows:60px minmax(0,1fr)}
+  #bcDash .bcTop{padding:0 12px}
+  #bcDash #bcMenuButton{display:grid}
+  #bcDash .bcMark{width:34px;height:34px}
+  #bcDash .bcBrandName{font-size:19px}
+  #bcDash .bcBody{grid-template-columns:minmax(0,1fr)}
+  /* Menu yang sama, dibuka sebagai laci dari kiri. */
+  #bcDash .bcSide{display:block;position:fixed;z-index:3;top:60px;bottom:0;left:0;width:min(290px,84vw);box-sizing:border-box;border:0;visibility:hidden;transform:translateX(-100%);transition:transform .2s ease,visibility 0s .2s}
+  #bcDash.is-menu .bcSide{visibility:visible;transform:none;transition:transform .2s ease;box-shadow:8px 0 30px #0f264226}
+  #bcDash.is-menu .bcBody::before{content:"";position:fixed;z-index:2;inset:60px 0 0;background:#0b172973}
+  #bcDash .bcNav button{min-height:46px;font-size:14.5px}
+  #bcDash .bcMain{padding:18px 16px 40px}
+  #bcDash :is(.bcHead,.bcAdminViewHead,.bcTplHead){flex-direction:column;align-items:stretch;gap:12px}
+  #bcDash :is(.bcActions,.bcTplActions){flex-wrap:wrap}
+  #bcDash #bcSaveState{display:none}
+  #bcDash .bcBtn{min-height:42px}
+  #bcDash :is(.bcActions,.bcTplActions) .bcBtn{flex:1 1 auto}
+  #bcDash .bcHero{padding:22px 20px}
+  #bcDash .bcHero :is(strong,h2,p){position:relative;z-index:1}
+  #bcDash .bcHero strong{font-size:28px}
+  #bcDash .bcHero::before,#bcDash .bcHero::after{display:none}
+  #bcDash .bcV2Continue{align-items:stretch}
+  #bcDash .bcQuick{gap:10px}
+  #bcDash .bcQuick button{grid-template-columns:minmax(0,1fr);align-content:start;min-height:0;padding:14px}
+  #bcDash .bcQuick svg{grid-row:auto;width:38px;height:38px;margin-bottom:10px}
+  #bcDash .bcStat:nth-child(odd){border-left:0}
+  #bcDash .bcStat:nth-child(n+3){border-top:1px solid #edf0f4}
+  #bcDash :is(.bcFilters,.bcTplFilters){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bcDash :is(.bcFilters,.bcTplFilters)>select{width:100%;max-width:none}
+  #bcDash :is(.bcFilters,.bcTplFilters)>input,#bcDash :is(.bcV2FilterSummary,.bcTplSummary){grid-column:1/-1}
+  #bcDash :is(.bcFilters,.bcTplFilters)>:is(input,select),#bcDash .bcPanel :is(input:not([type=checkbox]),select),#bcDimensionView select,#bcDimensionView .bcd-values input,#bcColoursView .bcColourForm input{height:44px;font-size:16px}
+  #bcDash :is(.bcGrid,.bcTplGrid){grid-template-columns:minmax(0,1fr)}
+  #bcDash .bcSetting,#bcDash .bcV2HealthRow{flex-wrap:wrap}
+  #bcColoursView .bcColourGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bcd-card{padding:16px}
+  .bcd-fields{grid-template-columns:minmax(0,1fr)}
+  .bcd-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bcDimensionView .bcd-types label{grid-template-columns:minmax(0,1fr) 150px}
+  #bcDimensionView .bcd-types select{height:42px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){#bcDash .bcSide,.bcd-switch input::after{transition:none!important}}
+</style>
+<script>
+(function setupBinaCourtDashStyle(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const LABELS=[["new","Projek"],["court-standards","Rujukan"],["management","Sistem"]];
+
+  // Beberapa menu ditambah kemudian oleh skrip lain, jadi tajuk disemak semula setiap kali.
+  function groupNav(nav){
+    LABELS.forEach(([view,text])=>{
+      const button=nav.querySelector(`button[data-view="${view}"]`);
+      if(!button) return;
+      let label=[...nav.querySelectorAll(".bcNavLabel")].find(node=>node.textContent===text);
+      if(!label){label=document.createElement("div");label.className="bcNavLabel";label.textContent=text;}
+      if(label.nextElementSibling!==button) nav.insertBefore(label,button);
+    });
+  }
+
+  function setupMenu(dash,nav){
+    const button=document.createElement("button"),side=dash.querySelector(".bcSide");
+    side.id=side.id||"bcSideMenu";
+    button.id="bcMenuButton";button.type="button";
+    button.setAttribute("aria-label","Menu");
+    button.setAttribute("aria-controls",side.id);
+    button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    dash.querySelector(".bcTop").prepend(button);
+    const toggle=open=>{dash.classList.toggle("is-menu",open);button.setAttribute("aria-expanded",String(open));};
+    toggle(false);
+    button.addEventListener("click",()=>toggle(!dash.classList.contains("is-menu")));
+    nav.addEventListener("click",event=>{if(event.target.closest("button")) toggle(false);},true);
+    dash.querySelector(".bcBody").addEventListener("click",event=>{if(event.target===event.currentTarget) toggle(false);});
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&dash.classList.contains("is-menu")){event.stopPropagation();toggle(false);button.focus();}
+    },true);
+    new MutationObserver(()=>{if(dash.hidden) toggle(false);}).observe(dash,{attributes:true,attributeFilter:["hidden"]});
+  }
+
+  // Halaman baharu bermula dari atas, bukan dari kedudukan skrol halaman sebelumnya.
+  function scrollTop(dash,nav){
+    const main=dash.querySelector(".bcMain");
+    nav.addEventListener("click",event=>{if(event.target.closest("button")) main.scrollTop=0;});
+  }
+
+  function markDimensionChoices(){
+    const host=byId("bcDimTypes");
+    if(!host) return;
+    const mark=()=>host.querySelectorAll("select").forEach(node=>node.classList.toggle("is-set",node.value!=="inherit"));
+    host.addEventListener("change",mark);
+    new MutationObserver(mark).observe(host,{childList:true});
+    mark();
+  }
+
+  function init(tries=0){
+    const dash=byId("bcDash"),nav=dash?.querySelector(".bcNav");
+    if(!nav){if(tries<100) setTimeout(init,60,tries+1);return;}
+    if(byId("bcMenuButton")) return;
+    dash.querySelector(".bcHero p").textContent="Reka, kira dan simpan lukisan court anda.";
+    setupMenu(dash,nav);
+    scrollTop(dash,nav);
+    groupNav(nav);
+    new MutationObserver(()=>groupNav(nav)).observe(nav,{childList:true});
+    // Halaman Court Dimension dibina selepas data sedia.
+    const main=dash.querySelector(".bcMain");
+    if(byId("bcDimTypes")) markDimensionChoices();
+    else{
+      const watch=new MutationObserver(()=>{if(byId("bcDimTypes")){watch.disconnect();markDimensionChoices();}});
+      watch.observe(main,{childList:true});
+    }
+  }
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true}); else start();
+})();
+</script>

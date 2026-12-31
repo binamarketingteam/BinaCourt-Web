@@ -60,7 +60,7 @@ async function loadProjects(){
 }
 function rowById(id){return projects.find(p=>p.id===id)||null}
 function currentId(){return window.BinaCourtDashboard?.currentProject?.id||localStorage.getItem(CURRENT_KEY)||""}
-function formatDate(v){try{return v?new Date(v).toLocaleString():"-"}catch(_){return"-"}}
+function formatDate(v){try{return v?new Date(v).toLocaleString("ms-MY",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}):"-"}catch(_){return"-"}}
 function courtTypes(row){
   const v=row?.metadata?.court_types;
   return Array.isArray(v)?v.filter(Boolean):[];
@@ -79,7 +79,7 @@ function injectHome(){
   const stats=view.querySelector(".bcStats");
   const recent=document.createElement("section");
   recent.className="bcV2Recent";recent.id="bcV2Recent";
-  recent.innerHTML='<div class="bcV2RecentHead"><h3>Recent Projects</h3><button class="bcBtn" id="bcV2ViewAll">View All</button></div><div class="bcV2RecentGrid" id="bcV2RecentGrid"></div>';
+  recent.innerHTML='<div class="bcV2RecentHead"><h3>Projek terkini</h3><button class="bcBtn" id="bcV2ViewAll">View All</button></div><div class="bcV2RecentGrid" id="bcV2RecentGrid"></div>';
   stats.insertAdjacentElement("afterend",recent);
   $("bcV2ViewAll").onclick=()=>window.BinaCourtDashboard?.show("projects");
 }
@@ -94,8 +94,8 @@ function renderHome(){
   if(box){
     box.hidden=!last;
     if(last){
-      $("bcV2ContinueTitle").textContent="Continue: "+last.title;
-      $("bcV2ContinueMeta").textContent=[last.reference_no,last.sales_name,statusLabel(last.status),"Last "+formatDate(last.last_opened_at||last.updated_at)].filter(Boolean).join(" · ");
+      $("bcV2ContinueTitle").textContent=last.title;
+      $("bcV2ContinueMeta").textContent=[last.reference_no,last.sales_name,statusLabel(last.status),"Dibuka "+formatDate(last.last_opened_at||last.updated_at)].filter(Boolean).join(" · ");
       $("bcV2ContinueBtn").onclick=()=>{
         if(window.BinaCourtDashboard?.currentProject?.id===last.id)window.BinaCourtDashboard.hide();
         else window.BinaCourtDashboard?.openProject(last);
@@ -107,7 +107,7 @@ function renderHome(){
   grid.innerHTML=recent.length?recent.map(p=>{
     const img=preview(p)?'<img alt="" src="'+esc(preview(p))+'">':'';
     return '<button class="bcV2RecentCard" data-v2-open="'+esc(p.id)+'"><div class="bcV2RecentThumb">'+img+'</div><div class="bcV2RecentBody"><b>'+esc(p.title)+'</b><span>'+esc(p.reference_no||"No Ref")+' · '+esc(p.sales_name)+'</span></div></button>';
-  }).join(""):'<div style="font-size:10px;color:#667085">Belum ada recent project.</div>';
+  }).join(""):'<div style="font-size:10px;color:#667085">Belum ada projek.</div>';
   grid.querySelectorAll("[data-v2-open]").forEach(b=>b.onclick=()=>window.BinaCourtDashboard?.openProject(rowById(b.dataset.v2Open)));
 }
 
@@ -181,7 +181,7 @@ function applyGridEnhancements(){
     const sorted=cards.slice().sort((a,b)=>cmp(cardRow(a)||{},cardRow(b)||{}));
     const sameOrder=sorted.every((c,i)=>cards[i]===c);
     if(!sameOrder)sorted.forEach(c=>grid.appendChild(c));
-    const sum=$("bcV2FilterSummary");if(sum)sum.textContent="Paparan "+visible.length+" project · "+projects.filter(p=>!p.archived).length+" aktif · "+projects.filter(p=>p.archived).length+" archived";
+    const sum=$("bcV2FilterSummary");if(sum)sum.textContent=visible.length+" projek dipaparkan · "+projects.filter(p=>!p.archived).length+" aktif · "+projects.filter(p=>p.archived).length+" Archived";
   }finally{enhancing=false}
 }
 function scheduleGrid(){
