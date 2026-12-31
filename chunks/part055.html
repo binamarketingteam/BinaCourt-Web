@@ -1,0 +1,474 @@
+<style id="bcStandardsStyle">
+/* =====================================================================
+   Court Standards: senarai court di kiri, satu borang di kanan.
+   Data, simpanan dan password Admin kekal dalam part033.html.
+   ===================================================================== */
+#bcStandardsView{font-size:13.5px;color:#152033}
+#bcStandardsView :is(button,input,textarea){font-family:inherit}
+#bcStandardsView button{width:auto}
+.bcs-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.bcs-head h2{margin:0;font-size:23px}
+.bcs-head p{margin:5px 0 0;font-size:13px;color:#667085}
+#bcStandardsView .bcs-btn{min-height:38px;padding:0 15px;border:1px solid var(--bc-line);border-radius:9px;background:#fff;color:#344054;font-size:13px;font-weight:600}
+#bcStandardsView .bcs-btn:hover{border-color:#9db4cf;background:#f6f9fc}
+#bcStandardsView .bcs-btn.is-main{border-color:var(--accent);background:var(--accent);color:#fff}
+#bcStandardsView .bcs-btn.is-main:hover{background:#0a4a8b}
+#bcStandardsView .bcs-btn:disabled{opacity:.45;cursor:default}
+#bcStandardsView :is(button,input,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bcs-body{display:grid;grid-template-columns:minmax(270px,340px) minmax(0,760px);gap:18px;align-items:start}
+.bcs-empty{padding:42px 20px;border:1px dashed #c9d5e2;border-radius:14px;background:#fff;text-align:center;color:#667085}
+.bcs-empty p{margin:0 0 14px}
+
+.bcs-list{padding:6px;border:1px solid var(--bc-line);border-radius:14px;background:#fff}
+#bcStandardsView .bcs-row{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 10px 6px 8px;border:0;border-radius:9px;background:none;color:inherit;text-align:left;font-weight:400}
+#bcStandardsView .bcs-row:hover{background:#f4f7fb}
+#bcStandardsView .bcs-row[aria-current=true]{background:var(--bc-soft)}
+.bcs-row svg{display:block;width:54px;height:30px}
+.bcs-row svg *{vector-effect:non-scaling-stroke;stroke-width:.9px}
+.bcs-row b,.bcs-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcs-row b{font-size:13.5px;font-weight:600}
+.bcs-row[aria-current=true] b{color:var(--accent)}
+.bcs-row small{margin-top:2px;font-size:12px;color:#667085;font-variant-numeric:tabular-nums}
+.bcs-row.is-off :is(svg,b,small){opacity:.5}
+.bcs-sep{height:1px;margin:4px 8px;background:#edf0f4}
+.bcs-tag{padding:3px 8px;border-radius:99px;background:#eef1f5;color:#475467;font-size:11.5px;font-weight:600;white-space:nowrap}
+.bcs-tag.is-edit{background:#fff3d6;color:#8a5a00}
+
+.bcs-detail{position:sticky;top:0;border:1px solid var(--bc-line);border-radius:14px;background:#fff}
+.bcs-title{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid #edf0f4}
+.bcs-title h3{flex:1;min-width:0;margin:0;font-size:18px;overflow-wrap:anywhere}
+#bcStandardsView .bcs-back{display:none}
+.bcs-detail fieldset{min-width:0;margin:0;padding:0 20px;border:0}
+.bcs-preview{display:block;width:100%;height:210px;margin:16px 0 0;border-radius:10px;background:#f4f7fb}
+.bcs-preview text{fill:#475467;font-size:12px;font-weight:600;text-anchor:middle}
+.bcs-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;font-size:12px;color:#667085}
+.bcs-key i{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:2px dashed #98a2b3}
+.bcs-key i.is-min{border-color:#f0a800}
+.bcs-key i.is-now{height:10px;border:0;border-radius:2px;background:#1b427a}
+.bcs-sect{padding:16px 0;border-top:1px solid #edf0f4}
+.bcs-preview+.bcs-sect,.bcs-key+.bcs-sect{margin-top:16px}
+.bcs-sect h4{margin:0 0 10px;font-size:13.5px;font-weight:700}
+.bcs-size{display:grid;grid-template-columns:70px repeat(var(--cols),minmax(0,1fr));gap:8px 10px;align-items:center;max-width:520px}
+.bcs-size.is-fixed{max-width:240px}
+.bcs-size span{font-size:12.5px;font-weight:600;color:#475467}
+.bcs-size .bcs-col{font-size:12px;color:#667085}
+#bcStandardsView .bcs-detail :is(input:not([type=color]):not([type=checkbox]),textarea){width:100%;min-width:0;height:40px;margin:0;padding:0 11px;border:1px solid var(--bc-line);border-radius:9px;background:#fff;color:#152033;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;box-sizing:border-box}
+#bcStandardsView .bcs-detail textarea{display:block;min-height:68px;padding:9px 11px!important;line-height:1.45;resize:vertical}
+#bcStandardsView .bcs-detail [aria-invalid=true]{border-color:#d92d20!important;background:#fff8f7!important}
+#bcStandardsView .bcs-detail fieldset:disabled :is(input,textarea){background:#f6f8fb!important;color:#475467}
+.bcs-hint{margin:8px 0 0;font-size:12px;line-height:1.5;color:#667085}
+.bcs-error{margin:8px 0 0;font-size:12.5px;font-weight:600;color:#b42318}
+.bcs-error:empty,.bcs-hint:empty{display:none}
+.bcs-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:16px}
+.bcs-sect label{display:block;margin:0 0 7px;font-size:12.5px;font-weight:600;color:#475467}
+.bcs-colour{display:flex;gap:8px}
+#bcStandardsView .bcs-colour input[type=color]{flex:0 0 46px;width:46px;height:40px;padding:4px;border:1px solid var(--bc-line);border-radius:9px;background:#fff}
+.bcs-switch{display:flex;align-items:center;gap:9px;margin:0;font-size:13px;font-weight:600;cursor:pointer}
+#bcStandardsView .bcs-switch input{appearance:none;-webkit-appearance:none;flex:0 0 38px;width:38px;height:22px;margin:0;padding:0;border:0;border-radius:99px;background:#c3ccd8;position:relative;cursor:pointer;transition:background .15s}
+.bcs-switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+#bcStandardsView .bcs-switch input:checked{background:var(--accent)}
+.bcs-switch input:checked::after{transform:translateX(16px)}
+#bcStandardsView .bcs-switch input:disabled{opacity:.55;cursor:default}
+/* Nilai negatif = padding bawah .bcMain, supaya bar rapat ke tepi skrin. */
+.bcs-bar{position:sticky;bottom:-40px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid #edf0f4;border-radius:0 0 14px 14px;background:#fff}
+.bcs-bar p{flex:1 1 170px;min-width:0;margin:0;font-size:12.5px;color:#667085}
+.bcs-bar p.is-error{font-weight:600;color:#b42318}
+.bcs-bar p.is-done{font-weight:600;color:#067647}
+@media(prefers-reduced-motion:reduce){.bcs-switch input,.bcs-switch input::after{transition:none!important}}
+
+@media(max-width:1000px){
+  .bcs-body{grid-template-columns:minmax(0,1fr)}
+  .bcs-detail{position:static}
+  #bcStandardsView:not(.is-open) .bcs-detail,#bcStandardsView.is-open :is(.bcs-list,.bcs-head){display:none}
+  #bcStandardsView .bcs-back{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:1px solid var(--bc-line);border-radius:9px;background:#fff;color:#344054}
+  .bcs-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+}
+@media(max-width:760px){.bcs-bar{bottom:-16px}}
+@media(max-width:560px){
+  .bcs-title{padding:12px 14px}
+  .bcs-title h3{font-size:16px}
+  .bcs-title .bcs-tag{display:none}
+  .bcs-detail fieldset{padding:0 14px}
+  .bcs-bar{padding:10px 14px 12px}
+  .bcs-bar p{flex-basis:100%}
+  #bcStandardsView .bcs-bar button{flex:1}
+  .bcs-preview{height:170px}
+  .bcs-size{grid-template-columns:58px repeat(var(--cols),minmax(0,1fr));gap:8px 7px}
+  .bcs-pair{grid-template-columns:minmax(0,1fr)}
+  #bcStandardsView .bcs-detail :is(input:not([type=color]):not([type=checkbox]),textarea){font-size:16px}
+}
+</style>
+<script>
+(function setupCourtStandardsPage(){
+  "use strict";
+  const api=window.BinaCourtStandards;
+  if(!api) return;
+  const byId=id=>document.getElementById(id);
+  const SVG="http://www.w3.org/2000/svg";
+  // Susunan senarai: sukan yang sama diletakkan bersama.
+  const SPORTS=[["pickleball"],["badminton","badmintonmix"],["sepak_takraw","sepak_takraw_custom"],
+    ["basketball","basketball_v2","basketball_custom","half_basketball"],["netball","netball_custom"],["volleyball"],
+    ["futsal","futsal_custom"],["handball","handball_custom"],["tennis"]];
+  const NUMBERS=["w","h","min_w","max_w","min_h","max_h"];
+  // Perubahan yang belum disimpan, ikut court: {medan: nilai seperti ditaip}. "reset" bermaksud asasnya nilai asal sistem.
+  const edits={};
+  let current="",busy=false,message=null;
+
+  const make=(tag,className,text)=>{
+    const node=document.createElement(tag);
+    if(className) node.className=className;
+    if(text!==undefined) node.textContent=text;
+    return node;
+  };
+  const show=value=>value==null||!Number.isFinite(Number(value))?"–":String(Number(Number(value).toFixed(2)));
+  const feet=value=>show(Number(value)/.3048);
+  const number=value=>value==null||String(value).trim()===""?null:Number(value);
+  const isHex=value=>/^#[0-9a-f]{6}$/i.test(value);
+  const rows=()=>api.rows||[];
+  const rowOf=key=>rows().find(row=>row.sport_key===key);
+  const isRange=values=>values.mode!=="fixed";
+
+  function saved(row){
+    const values={name:row.name,mode:row.mode};
+    [...NUMBERS,"ref_w","ref_h"].forEach(key=>{values[key]=number(row[key]);});
+    return {...values,note:row.note||"",active:row.active!==false,config:row.config||{}};
+  }
+  // Nilai penuh satu court: yang tersimpan, ditambah perubahan yang belum disimpan.
+  function valuesOf(row){
+    const {reset,line,...typed}=edits[row.sport_key]||{};
+    const base=reset?api.builtin(row.sport_key):saved(row);
+    const values={...base,...typed};
+    NUMBERS.forEach(key=>{values[key]=number(values[key]);});
+    values.name=String(values.name??"").trim();
+    values.note=String(values.note??"").trim();
+    if(line!==undefined) values.config={...base.config,line:line.trim().toLowerCase()};
+    return values;
+  }
+  // Susunan kunci dalam config boleh berbeza apabila datang dari database.
+  const stamp=values=>JSON.stringify(values,(key,value)=>value&&typeof value==="object"?Object.fromEntries(Object.entries(value).sort()):value);
+  const isDirty=row=>!!edits[row.sport_key]&&stamp(valuesOf(row))!==stamp(saved(row));
+  const dirtyRows=()=>rows().filter(isDirty);
+  const typedOf=(row,key)=>{
+    const edit=edits[row.sport_key]||{};
+    if(edit[key]!==undefined) return edit[key];
+    const values=valuesOf(row);
+    return key==="line"?values.config.line||"#ffffff":values[key]??"";
+  };
+
+  // Pulangkan {medan: mesej}. Medan yang tiada di sini adalah sah.
+  function problems(row){
+    const v=valuesOf(row),found={};
+    if(!v.name) found.name="Isi nama court.";
+    [["w","min_w","max_w","Panjang"],["h","min_h","max_h","Lebar"]].forEach(([size,min,max,label])=>{
+      const used=isRange(v)?[min,size,max]:[size];
+      const empty=used.filter(key=>!(v[key]>0));
+      if(empty.length) empty.forEach(key=>{found[key]=label+": isi nombor lebih daripada 0.";});
+      else if(isRange(v)&&v[min]>v[max]) found[min]=found[max]=label+": minimum mesti kurang daripada maksimum.";
+      else if(isRange(v)&&(v[size]<v[min]||v[size]>v[max])) found[size]=label+": saiz default mesti antara "+show(v[min])+" dan "+show(v[max])+" m.";
+    });
+    if(!isHex(typedOf(row,"line"))) found.line="Kod warna mesti seperti #ffffff.";
+    if(!v.active&&!rows().some(other=>other.sport_key!=="custom"&&valuesOf(other).active)) found.active="Sekurang-kurangnya satu court mesti aktif.";
+    return found;
+  }
+
+  function svgNode(tag,attrs){
+    const node=document.createElementNS(SVG,tag);
+    Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,value));
+    return node;
+  }
+  // Court sebenar, dilukis oleh enjin Designer yang sama. Unit dalam meter.
+  function drawing(row,values,place){
+    const w=values.w>0?values.w:10,h=values.h>0?values.h:5;
+    const line=isHex(values.config.line)?values.config.line:"#ffffff";
+    const group=svgNode("g",{});
+    group.appendChild(svgNode("rect",{width:w,height:h,fill:"#1b427a"}));
+    try{
+      const sample=normalizeCourt({id:"std-"+place+"-"+row.sport_key,type:row.sport_key,brand:"duracourt",name:"",x:0,y:0,angle:0,w,h,fill:"#1b427a",line,showOuterBoundary:true,lineVisibility:{}});
+      const marks=svgNode("g",{});
+      drawMarkings(marks,sample);
+      group.appendChild(marks);
+    }catch(error){console.warn("Pratonton court:",error);}
+    group.appendChild(svgNode("rect",{width:w,height:h,fill:"none",stroke:line,"stroke-width":Math.max(.05,w*.006)}));
+    return {group,w,h};
+  }
+  function thumb(row){
+    const {group,w,h}=drawing(row,saved(row),"thumb");
+    const svg=svgNode("svg",{viewBox:`0 0 ${w} ${h}`,"aria-hidden":"true"});
+    svg.appendChild(group);
+    return svg;
+  }
+  function preview(svg,row){
+    const v=valuesOf(row),{group,w,h}=drawing(row,v,"preview");
+    const range=isRange(v),wide=Math.max(w,range&&v.max_w||0),high=Math.max(h,range&&v.max_h||0);
+    const scale=Math.min(400/wide,150/high),x=size=>250-size*scale/2,y=size=>112-size*scale/2;
+    group.setAttribute("transform",`translate(${x(w)} ${y(h)}) scale(${scale})`);
+    svg.replaceChildren(group);
+    const outline=(a,b,colour)=>{if(a>0&&b>0) svg.appendChild(svgNode("rect",{x:x(a),y:y(b),width:a*scale,height:b*scale,fill:"none",stroke:colour,"stroke-width":1.5,"stroke-dasharray":"6 4"}));};
+    if(range){outline(v.max_w,v.max_h,"#98a2b3");outline(v.min_w,v.min_h,"#f0a800");}
+    const top=svgNode("text",{x:250,y:y(high)-10}),side=svgNode("text",{transform:`translate(${x(wide)+wide*scale+20} 112) rotate(-90)`});
+    top.textContent=show(v.w)+" m";
+    side.textContent=show(v.h)+" m";
+    svg.append(top,side);
+    svg.setAttribute("aria-label",`${v.name}, ${show(v.w)} × ${show(v.h)} m`);
+  }
+
+  function sizeText(v){
+    return isRange(v)?`${show(v.min_w)}–${show(v.max_w)} × ${show(v.min_h)}–${show(v.max_h)} m`:`${show(v.w)} × ${show(v.h)} m`;
+  }
+  function updateRow(row){
+    const button=byId("bcsList")?.querySelector(`[data-key="${CSS.escape(row.sport_key)}"]`);
+    if(!button) return;
+    const v=valuesOf(row),dirty=isDirty(row),tag=button.querySelector(".bcs-tag");
+    button.setAttribute("aria-current",String(row.sport_key===current));
+    button.classList.toggle("is-off",!v.active);
+    button.querySelector("b").textContent=v.name||row.name;
+    button.querySelector("small").textContent=sizeText(v);
+    tag.hidden=!dirty&&v.active;
+    tag.classList.toggle("is-edit",dirty);
+    tag.textContent=dirty?"Belum simpan":"Tidak aktif";
+  }
+  function list(){
+    const box=make("nav","bcs-list");
+    box.id="bcsList";
+    box.setAttribute("aria-label","Senarai court");
+    const left=new Set(rows());
+    const groups=SPORTS.map(keys=>keys.map(rowOf).filter(Boolean));
+    groups.flat().forEach(row=>left.delete(row));
+    groups.push([...left]);
+    groups.filter(group=>group.length).forEach((group,index)=>{
+      if(index) box.appendChild(make("div","bcs-sep"));
+      group.forEach(row=>{
+        const button=make("button","bcs-row"),text=make("span");
+        button.type="button";
+        button.dataset.key=row.sport_key;
+        text.append(make("b"),make("small"));
+        button.append(thumb(row),text,make("span","bcs-tag"));
+        button.addEventListener("click",()=>choose(row.sport_key));
+        box.appendChild(button);
+      });
+    });
+    return box;
+  }
+
+  function field(row,key,label,type="text"){
+    const input=make(type==="textarea"?"textarea":"input");
+    if(type!=="textarea") input.type=type;
+    if(type==="number"){input.step="0.01";input.min="0";input.inputMode="decimal";}
+    input.id="bcs-"+key;
+    input.dataset.key=key;
+    if(label) input.setAttribute("aria-label",label);
+    if(type==="checkbox") input.checked=!!typedOf(row,key);
+    else input.value=typedOf(row,key);
+    input.addEventListener("input",()=>{
+      (edits[current]??={})[key]=type==="checkbox"?input.checked:input.value;
+      message=null;
+      refresh();
+    });
+    return input;
+  }
+  function section(title,...nodes){
+    const box=make("div","bcs-sect");
+    if(title) box.appendChild(make("h4","",title));
+    box.append(...nodes);
+    return box;
+  }
+  const labelled=(input,text)=>{
+    const box=make("div"),label=make("label","",text);
+    label.htmlFor=input.id;
+    input.removeAttribute("aria-label");
+    box.append(label,input);
+    return box;
+  };
+  const errorLine=keys=>{const node=make("p","bcs-error");node.dataset.for=keys;return node;};
+
+  function detail(row){
+    const values=valuesOf(row),range=isRange(values),admin=api.isAdmin();
+    const box=make("section","bcs-detail");
+    box.id="bcsDetail";
+    box.setAttribute("aria-label","Tetapan court");
+
+    const head=make("div","bcs-title"),back=make("button","bcs-back"),active=make("label","bcs-switch");
+    back.type="button";
+    back.setAttribute("aria-label","Kembali ke senarai");
+    back.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    back.addEventListener("click",()=>{
+      byId("bcStandardsView").classList.remove("is-open");
+      byId("bcsList").querySelector("[aria-current=true]")?.focus();
+    });
+    const toggle=field(row,"active","","checkbox");
+    toggle.disabled=!admin||busy;
+    active.append(toggle,make("span","","Aktif"));
+    active.title="Court yang tidak aktif tidak muncul dalam Add Court.";
+    head.append(back,make("h3"),make("span","bcs-tag",range?"Saiz boleh ubah":"Saiz tetap"),active);
+
+    const form=make("fieldset");
+    form.disabled=!admin||busy;
+    const picture=svgNode("svg",{class:"bcs-preview",viewBox:"0 0 500 210",role:"img"});
+    form.append(errorLine("active"),picture);
+    if(range){
+      const key=make("div","bcs-key");
+      [["is-min","Minimum"],["is-now","Default"],["","Maksimum"]].forEach(([name,text])=>{
+        const item=make("span");
+        item.append(make("i",name),text);
+        key.appendChild(item);
+      });
+      form.appendChild(key);
+    }
+    const sizes=make("div","bcs-size"+(range?"":" is-fixed"));
+    sizes.style.setProperty("--cols",range?3:1);
+    if(range) ["","Minimum","Default","Maksimum"].forEach(text=>sizes.appendChild(make("span","bcs-col",text)));
+    [["Panjang","min_w","w","max_w"],["Lebar","min_h","h","max_h"]].forEach(([label,min,size,max])=>{
+      sizes.appendChild(make("span","",label));
+      if(range) sizes.appendChild(field(row,min,label+" minimum (m)","number"));
+      sizes.appendChild(field(row,size,label+(range?" default":"")+" (m)","number"));
+      if(range) sizes.appendChild(field(row,max,label+" maksimum (m)","number"));
+    });
+    const inFeet=make("p","bcs-hint");
+    inFeet.id="bcsFeet";
+    form.appendChild(section("Saiz (m)",sizes,errorLine("w,min_w,max_w"),errorLine("h,min_h,max_h"),inFeet));
+
+    const colour=make("div","bcs-colour"),picker=make("input"),hex=field(row,"line");
+    picker.type="color";
+    picker.id="bcsLinePicker";
+    picker.setAttribute("aria-label","Pilih warna line");
+    picker.addEventListener("input",()=>{hex.value=picker.value;hex.dispatchEvent(new Event("input"));});
+    hex.maxLength=7;
+    hex.spellcheck=false;
+    const pair=make("div","bcs-pair"),line=labelled(hex,"Warna line");
+    colour.append(picker,hex);
+    line.appendChild(colour);
+    pair.append(labelled(field(row,"name"),"Nama"),line);
+    form.appendChild(section("",pair,errorLine("name"),errorLine("line"),
+      make("p","bcs-hint","Nama baharu turut muncul pada projek lama jika court itu tidak dinamakan sendiri. Permukaan court baharu sentiasa bermula dengan warna biru.")));
+    form.appendChild(section("",labelled(field(row,"note","","textarea"),"Nota")));
+
+    const bar=make("div","bcs-bar"),status=make("p");
+    status.id="bcsStatus";
+    status.setAttribute("role","status");
+    bar.appendChild(status);
+    if(admin){
+      const button=(id,text,action,main)=>{
+        const node=make("button","bcs-btn"+(main?" is-main":""),text);
+        node.type="button";
+        node.id=id;
+        node.addEventListener("click",action);
+        bar.appendChild(node);
+      };
+      if(api.builtin(row.sport_key)) button("bcsReset","Reset",()=>{edits[current]={reset:true};message=null;render();byId("bcsReset").focus();});
+      button("bcsCancel","Cancel",()=>{delete edits[current];message=null;render();byId("bcsReset")?.focus();});
+      button("bcsSave","Save",save,true);
+      const reset=bar.querySelector("#bcsReset");
+      if(reset) reset.title="Isi semula borang dengan nilai asal sistem. Tekan Save untuk menyimpannya.";
+    }
+    box.append(head,form,bar);
+    return box;
+  }
+
+  // Kemas kini semua yang bergantung pada nilai, tanpa membina semula medan yang sedang ditaip.
+  function refresh(){
+    const row=rowOf(current),box=byId("bcsDetail");
+    if(!row||!box) return;
+    const v=valuesOf(row),dirty=dirtyRows(),bad=isDirty(row)?problems(row):{};
+    box.querySelector("h3").textContent=v.name||row.name;
+    preview(box.querySelector(".bcs-preview"),row);
+    byId("bcsFeet").textContent=v.w>0&&v.h>0?`${isRange(v)?"Default dalam kaki":"Dalam kaki"}: ${feet(v.w)} × ${feet(v.h)} ft`:"";
+    if(isHex(typedOf(row,"line"))) byId("bcsLinePicker").value=typedOf(row,"line").toLowerCase();
+    box.querySelectorAll("[data-key]").forEach(input=>input.setAttribute("aria-invalid",String(!!bad[input.dataset.key])));
+    box.querySelectorAll(".bcs-error").forEach(node=>{
+      node.textContent=node.dataset.for.split(",").map(key=>bad[key]).find(Boolean)||"";
+    });
+    rows().forEach(updateRow);
+
+    const status=byId("bcsStatus");
+    status.className=message?"is-"+message.kind:"";
+    status.textContent=!api.isAdmin()?"Paparan sahaja. Log masuk sebagai Admin untuk mengubah tetapan."
+      :busy?"Menyimpan…"
+      :message?message.text
+      :dirty.length?"Belum disimpan: "+dirty.map(item=>valuesOf(item).name||item.name).join(", ")
+      :"Semua perubahan telah disimpan.";
+    if(!api.isAdmin()) return;
+    byId("bcsSave").disabled=busy||!dirty.length;
+    byId("bcsSave").textContent=dirty.length>1?`Save (${dirty.length})`:"Save";
+    byId("bcsCancel").disabled=busy||!isDirty(row);
+    if(byId("bcsReset")) byId("bcsReset").disabled=busy||stamp(api.builtin(current))===stamp(v);
+  }
+
+  function choose(key){
+    if(busy) return;
+    current=key;
+    message=null;
+    byId("bcsDetail").replaceWith(detail(rowOf(key)));
+    byId("bcStandardsView").classList.add("is-open");
+    refresh();
+    const back=byId("bcsDetail").querySelector(".bcs-back");
+    if(back.offsetParent){back.focus();byId("bcsDetail").scrollIntoView({block:"nearest"});}
+  }
+
+  async function save(){
+    if(busy) return;
+    const waiting=dirtyRows(),wrong=waiting.find(row=>Object.keys(problems(row)).length);
+    if(wrong){
+      if(wrong.sport_key!==current) choose(wrong.sport_key);
+      byId("bcsDetail").querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    busy=true;
+    message=null;
+    render();
+    try{
+      for(const row of waiting){
+        await api.save(row.sport_key,valuesOf(row));
+        delete edits[row.sport_key];
+      }
+      message={kind:"done",text:waiting.length>1?waiting.length+" court telah disimpan.":"Telah disimpan."};
+    }catch(error){
+      message={kind:"error",text:"Tidak disimpan. "+error.message};
+    }
+    busy=false;
+    render();
+  }
+
+  async function reload(event){
+    const button=event.currentTarget;
+    button.disabled=true;
+    message=null;
+    // Kegagalan dipaparkan oleh render() melalui api.error.
+    await api.reload().catch(()=>{});
+    button.disabled=false;
+  }
+
+  function render(){
+    const view=byId("bcStandardsView");
+    if(!view) return;
+    if(!view.firstChild){
+      const head=make("div","bcs-head"),text=make("div"),button=make("button","bcs-btn","Refresh"),body=make("div");
+      text.append(make("h2","","Court Standards"),make("p","","Saiz dan tetapan asal untuk court baharu. Ukuran court dalam projek yang sudah disimpan tidak berubah."));
+      button.type="button";
+      button.addEventListener("click",reload);
+      head.append(text,button);
+      body.id="bcsBody";
+      view.append(head,body);
+    }
+    const body=byId("bcsBody");
+    if(!rows().length){
+      const empty=make("div","bcs-empty"),text=api.error?"Tetapan court tidak dapat dimuatkan. Semak sambungan internet, kemudian tekan Refresh."
+        :api.rows?"Belum ada court dalam database.":"Memuatkan tetapan court…";
+      empty.textContent=text;
+      if(api.error) empty.title=api.error;
+      body.className="";
+      body.replaceChildren(empty);
+      return;
+    }
+    if(api.error&&!busy) message={kind:"error",text:"Refresh gagal. "+api.error};
+    if(!rowOf(current)) current=orderedKeys()[0];
+    body.className="bcs-body";
+    body.replaceChildren(list(),detail(rowOf(current)));
+    refresh();
+  }
+  const orderedKeys=()=>[...SPORTS.flat().filter(rowOf),...rows().map(row=>row.sport_key)];
+
+  window.addEventListener("beforeunload",event=>{if(dirtyRows().length) event.preventDefault();});
+  window.BinaCourtStandardsView={render};
+  render();
+})();
+</script>
