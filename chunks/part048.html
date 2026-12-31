@@ -1,0 +1,57 @@
+
+<script>
+/* Besarkan label ukuran keseluruhan tapak (contoh "40m") dalam PDF sahaja.
+   Saiz pada skrin dikira ikut meter tapak, jadi ia menjadi kira-kira 2 mm atas
+   kertas A3. Di sini label dilukis semula pada saiz sasaran semasa drawing
+   ditangkap, kemudian elemen asal pada kanvas dikembalikan. */
+(function setupPdfSiteDimensionLabels(){
+  "use strict";
+  const TARGET_PX=33;          // kira-kira 4 mm pada halaman A3 (3508px lebar)
+  const PAGE_W=3268, PAGE_H=1650; // ruang drawing biasa pada halaman PDF
+  let nodes=[];
+
+  const drawBase=drawDimensions;
+  drawDimensions=function(){
+    const before=new Set(svg.children);
+    const result=drawBase.apply(this,arguments);
+    nodes=[...svg.children].filter(node=>!before.has(node));
+    return result;
+  };
+
+  function pdfFont(screenFont){
+    const box=exportArtworkViewBox();
+    const pxPerMeter=Math.min(PAGE_W/box.w,PAGE_H/box.h);
+    // Had ini memastikan label tidak menyentuh tapak atau terpotong di tepi.
+    const max=state.siteShapeMode==="circle" || nodes.some(node=>node.classList.contains("site-circle-dimensions")) ? .8 : 1.5;
+    return Math.max(screenFont,Math.min(max,TARGET_PX/pxPerMeter));
+  }
+
+  function withPdfLabels(capture){
+    const original=nodes.filter(node=>node.parentNode===svg);
+    if(!original.length) return capture();
+    const baseFont=dimensionBaseFont;
+    const size=pdfFont(baseFont());
+    const marker=document.createComment("pdf-site-dimensions");
+    svg.insertBefore(marker,original[0]);
+    original.forEach(node=>node.remove());
+    const existing=new Set(svg.children);
+    try{
+      dimensionBaseFont=()=>size;
+      try{drawBase();}finally{dimensionBaseFont=baseFont;}
+      return capture();
+    }finally{
+      [...svg.children].forEach(node=>{if(!existing.has(node)) node.remove();});
+      original.forEach(node=>svg.insertBefore(node,marker));
+      marker.remove();
+    }
+  }
+
+  // Ketiga-tiganya membaca SVG secara serentak (synchronous) sebelum kembali.
+  const canvasBase=svgToCanvas;
+  svgToCanvas=function(...args){return withPdfLabels(()=>canvasBase.apply(this,args));};
+  const vectorCanvasBase=svgToCanvasVectorBase;
+  svgToCanvasVectorBase=function(...args){return withPdfLabels(()=>vectorCanvasBase.apply(this,args));};
+  const vectorCommandsBase=buildSvgVectorCommands;
+  buildSvgVectorCommands=function(...args){return withPdfLabels(()=>vectorCommandsBase.apply(this,args));};
+})();
+</script>
