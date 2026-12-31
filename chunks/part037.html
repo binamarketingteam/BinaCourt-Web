@@ -137,7 +137,8 @@ function labelForOptionData(opt,index){
   const court=(opt?.courts||[]).find(c=>!c?.lineOnly) || (opt?.courts||[])[0] || null;
   const inner=String(court?.fill||"").toLowerCase();
   const match=SCHEMES.find(s=>s.inner===inner&&s.walkway===walkway);
-  return match ? match.name : ("Option "+index);
+  // Nombor ikut kedudukan sebenar, sama seperti dalam PDF. Hanya nama warna diambil daripada scheme.
+  return "Option "+index+(match ? " · "+match.name.split(" · ")[1] : "");
 }
 
 function inject(){

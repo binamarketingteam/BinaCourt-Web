@@ -1,0 +1,191 @@
+<style id="bcPagePickerStyle">
+/* =====================================================================
+   Senarai Group dan Option / Page. Select asal disembunyikan tetapi kekal sebagai sumber nilai.
+   ===================================================================== */
+#projectBar #projectGroup.bc-pick-source,#projectBar #projectOption.bc-pick-source{display:none!important}
+.bc-pick{display:flex;flex:1 1 auto;min-width:0}
+.group-inline-control.is-editing .bc-pick{display:none}
+#projectBar .bc-pick>button{
+  display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:36px;min-height:0;margin:0;padding:0 10px 0 12px;border:0;border-radius:8px 0 0 8px;
+  background:none;color:#1f2937;font-family:inherit;font-size:13px;font-weight:600;text-align:left}
+#projectBar .bc-pick>button:hover,#projectBar .bc-pick>button[aria-expanded=true]{background:var(--bc-soft)}
+#projectBar .bc-pick>button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bc-pick svg{flex:0 0 14px;width:14px;height:14px;margin-left:auto;fill:none;stroke:#667085;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bc-pick-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-pick-text small{margin-left:7px;font-size:12px;font-weight:500;color:#667085}
+.bc-pick-dots{display:flex;flex:0 0 auto;gap:3px}
+.bc-pick-dots i{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(16,24,40,.18)}
+.bc-pick-list{
+  position:fixed;z-index:10020;box-sizing:border-box;margin:0;padding:5px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--bc-line);border-radius:11px;
+  background:#fff;box-shadow:0 12px 32px rgba(16,24,40,.18)}
+.bc-pick-list[hidden]{display:none}
+.bc-pick-list [role=option]{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 10px;border-radius:7px;color:#1f2937;font-size:13px;font-weight:600;cursor:pointer}
+.bc-pick-list [role=option].is-at{background:#f1f5f9}
+.bc-pick-list [aria-selected=true]{background:var(--bc-soft)!important;color:var(--accent)}
+.bc-pick-list .bc-pick-dots{margin-left:auto}
+.bc-pick-list .bc-pick-note{margin-left:auto;font-size:12px;font-weight:500;color:#667085;white-space:nowrap}
+@media (max-width:900px){
+  .bc-pick{grid-column:1/-1}
+  #projectBar .bc-pick>button{height:38px;border:1px solid var(--bc-line);border-radius:9px;background:#fff}
+  .bc-pick-list [role=option]{min-height:44px;font-size:14px}
+}
+</style>
+<script>
+(function setupPagePickers(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const make=(tag,className,text)=>{
+    const el=document.createElement(tag);
+    if(className) el.className=className;
+    if(text!==undefined) el.textContent=text;
+    return el;
+  };
+  function dots(page){
+    const court=(page.courts||[]).find(item=>!item?.lineOnly);
+    const box=make("span","bc-pick-dots");
+    box.setAttribute("aria-hidden","true");
+    [court?.fill,page.siteColor].forEach(color=>{
+      if(!/^#[0-9a-f]{3,8}$/i.test(color||"")) return;
+      const dot=make("i");
+      dot.style.background=color;
+      box.append(dot);
+    });
+    return box;
+  }
+  // "Option 2 · Green / Red": nama warna dipaparkan lebih ringan. Nama Group dan Blank Page tidak dipecahkan.
+  function label(text,split){
+    const at=split?text.indexOf(" · "):-1,box=make("span","bc-pick-text",at<0?text:text.slice(0,at));
+    if(at>=0) box.append(make("small","",text.slice(at+3)));
+    return box;
+  }
+
+  function picker({id,name,describe}){
+    const select=byId(id);
+    if(!select) return null;
+    const wrap=make("div","bc-pick"),button=make("button"),list=make("div","bc-pick-list");
+    button.type="button";
+    button.id=id+"Pick";
+    button.setAttribute("aria-haspopup","listbox");
+    button.setAttribute("aria-expanded","false");
+    list.id=id+"List";
+    list.hidden=true;
+    list.tabIndex=-1;
+    list.setAttribute("role","listbox");
+    list.setAttribute("aria-label",name);
+    button.setAttribute("aria-controls",list.id);
+    wrap.append(button);
+    select.after(wrap);
+    select.classList.add("bc-pick-source");
+    document.body.append(list);
+    let at=0;
+
+    function sync(){
+      const text=select.selectedOptions[0]?.textContent||"";
+      if(button.dataset.text===text) return;
+      button.dataset.text=text;
+      button.title=text;
+      button.setAttribute("aria-label",name+": "+text);
+      button.replaceChildren(label(text,describe(select.selectedIndex).split));
+      button.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+    }
+    function point(index){
+      const rows=[...list.children];
+      at=Math.max(0,Math.min(rows.length-1,index));
+      rows.forEach((row,i)=>row.classList.toggle("is-at",i===at));
+      list.setAttribute("aria-activedescendant",rows[at]?.id||"");
+      rows[at]?.scrollIntoView({block:"nearest"});
+    }
+    function close(focus){
+      if(list.hidden) return;
+      list.hidden=true;
+      button.setAttribute("aria-expanded","false");
+      if(focus) button.focus();
+    }
+    function choose(index){
+      const value=select.options[index]?.value;
+      close(true);
+      if(value===undefined||value===select.value) return;
+      select.value=value;
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+      sync();
+    }
+    function open(){
+      list.replaceChildren(...[...select.options].map((option,index)=>{
+        const row=make("div"),info=describe(index);
+        row.id=list.id+index;
+        row.setAttribute("role","option");
+        row.setAttribute("aria-selected",String(index===select.selectedIndex));
+        row.title=option.textContent;
+        row.append(label(option.textContent,info.split));
+        if(info.extra) row.append(info.extra);
+        row.addEventListener("click",()=>choose(index));
+        row.addEventListener("pointermove",()=>{if(at!==index) point(index);});
+        return row;
+      }));
+      list.hidden=false;
+      button.setAttribute("aria-expanded","true");
+      const box=button.getBoundingClientRect(),width=Math.min(innerWidth-16,Math.max(box.width,260));
+      list.style.width=width+"px";
+      list.style.left=Math.max(8,Math.min(box.left,innerWidth-width-8))+"px";
+      list.style.top=box.bottom+5+"px";
+      list.style.maxHeight=Math.max(140,innerHeight-box.bottom-20)+"px";
+      list.focus({preventScroll:true});
+      point(select.selectedIndex);
+    }
+    button.addEventListener("click",()=>{if(list.hidden) open(); else close(true);});
+    button.addEventListener("keydown",event=>{
+      if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();open();}
+    });
+    list.addEventListener("keydown",event=>{
+      const go={ArrowDown:at+1,ArrowUp:at-1,Home:0,End:list.children.length-1}[event.key];
+      if(go!==undefined) point(go);
+      else if(event.key==="Enter"||event.key===" ") choose(at);
+      else if(event.key==="Escape") close(true);
+      else if(event.key==="Tab"){close(true);return;}
+      else return;
+      // Anak panah dan Escape tidak sampai ke lukisan.
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    document.addEventListener("pointerdown",event=>{if(!list.contains(event.target)&&!wrap.contains(event.target)) close(false);},true);
+    window.addEventListener("resize",()=>close(false));
+    window.addEventListener("scroll",event=>{if(event.target!==list) close(false);},true);
+    // Kod asal membina semula option, kemudian menetapkan nilainya, sebelum pemerhati ini berjalan.
+    new MutationObserver(()=>{close(false);sync();}).observe(select,{childList:true,characterData:true,subtree:true});
+    select.addEventListener("change",sync);
+    sync();
+    return sync;
+  }
+
+  function init(){
+    if(byId("projectOptionPick")||!byId("projectOption")) return;
+    const pages=()=>Array.isArray(state.optionPages)?state.optionPages:[];
+    // Page yang sedang dibuka dibaca terus daripada lukisan.
+    const page=index=>index===state.projectOption-1?{...pages()[index],courts:state.courts,siteColor:state.siteColor}:pages()[index]||{};
+    const syncOption=picker({id:"projectOption",name:"Option / Page",describe:index=>{
+      const item=page(index),blank=item.pageKind==="blank";
+      return {split:!blank,extra:blank?null:dots(item)};
+    }});
+    picker({id:"projectGroup",name:"Group",describe:index=>{
+      const list=index===state.projectGroup-1?pages():state.optionGroups?.[index]?.optionPages||[];
+      return {split:false,extra:make("span","bc-pick-note",list.length+" page")};
+    }});
+    // Nama warna ikut lukisan semasa, tanpa menunggu pengguna bertukar Option.
+    const original=commitHistory;
+    commitHistory=function(...args){
+      const result=original.apply(this,args);
+      const index=state.projectOption-1,option=byId("projectOption").options[index],item=page(index);
+      if(option&&item.pageKind!=="blank"&&window.BinaCourtStandardOptions){
+        const number=pages().slice(0,index+1).filter(entry=>entry.pageKind!=="blank").length;
+        const text=window.BinaCourtStandardOptions.labelForOptionData(item,number);
+        if(option.textContent!==text) option.textContent=text;
+      }
+      syncOption?.();
+      return result;
+    };
+  }
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
