@@ -1,0 +1,36 @@
+<style id="bcMeasureDeleteStyle">
+/* Butang Delete untuk ukuran yang dipilih. Pada telefon ia melekat di tepi bar, walau bar ditatal ke mana pun. */
+.workspace>.toolbar #measureDelete{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:36px;margin:0;padding:6px 12px;border:1px solid #f3c4bf;border-radius:9px;background:#fff5f5;color:var(--danger);font-size:13px;font-weight:600;white-space:nowrap}
+.workspace>.toolbar #measureDelete[hidden]{display:none}
+.workspace>.toolbar #measureDelete:hover:not(:disabled){background:#fee9e7}
+.workspace>.toolbar #measureDelete:disabled{opacity:.45}
+#measureDelete svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:900px){
+  .workspace>.toolbar #measureDelete{position:sticky;left:0;right:0;z-index:3;min-height:40px;box-shadow:0 0 0 4px #fff}
+}
+</style>
+<script>
+(function setupMeasureDelete(){
+  "use strict";
+  const bar=document.getElementById("measureFormatToolbar");
+  if(!bar||document.getElementById("measureDelete")) return;
+  const button=document.createElement("button");
+  button.id="measureDelete";
+  button.type="button";
+  button.hidden=true;
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Delete</span>';
+  bar.insertAdjacentElement("afterend",button);
+  button.addEventListener("click",()=>{
+    if(selectedMeasurementId!==null) deleteMeasurement(selectedMeasurementId);
+  });
+  const original=updateMeasureFormatToolbar;
+  updateMeasureFormatToolbar=function(){
+    original();
+    const item=selectedMeasurementId!==null ? selectedMeasurement() : null;
+    button.hidden=!item;
+    button.disabled=!!item?.locked;
+    button.title=item?.locked ? "Ukuran ini dikunci. Buka kunci di Layers dahulu." : "Padam ukuran yang dipilih";
+  };
+  updateMeasureFormatToolbar();
+})();
+</script>
