@@ -469,7 +469,8 @@ body.bc-colour-open .mobile-edit-toolbar #mobileColourButton{background:var(--bc
         setPanelSheet(true);
         window.openBinaSidebarPanel?.(target,{scroll:false});
         const side=byId("mainSidebar");
-        side.scrollTop=Math.max(0,byId(target).offsetTop-56);
+        // Tunggu bahagian lain tertutup dahulu, kemudian baru kira kedudukan.
+        requestAnimationFrame(()=>{side.scrollTop=Math.max(0,byId(target).offsetTop-56);});
       }else if(go==="colour" && !colourOpen){
         const court=typeof selected==="function"?selected():null;
         if(court && !court.hidden) openMobileColourSheet();
