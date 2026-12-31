@@ -1,0 +1,217 @@
+<style id="bcAddCourtStyle">
+/* =====================================================================
+   Add Court: pilih sukan dahulu, kemudian versinya.
+   Lapisan paparan sahaja. #courtType kekal sebagai sumber nilai; kad
+   hanya menukar nilainya dan menghantar event "change".
+   ===================================================================== */
+#panelAddCourt .bc-ct-source{display:none!important}
+#bcSportGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}
+#mainSidebar #bcSportGrid button{display:flex;flex-direction:column;align-items:center;gap:7px;width:auto;min-width:0;padding:8px 1px 7px;border:1px solid var(--bc-line);border-radius:10px;background:#fff;
+  color:#344054;font-family:inherit;font-size:12px!important;font-weight:600;line-height:1.2;transition:border-color .15s ease,background .15s ease}
+#mainSidebar #bcSportGrid button:hover{border-color:#9db4cf;background:#f6f9fc}
+#mainSidebar #bcSportGrid button[aria-checked="true"]{border-color:var(--accent);background:var(--bc-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#mainSidebar #bcSportGrid button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#bcSportGrid svg{display:block;width:calc(100% - 8px);max-width:74px;height:auto;border-radius:4px}
+#bcSportGrid span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bcVariantBox{margin-top:14px}
+#bcVariantBox[hidden]{display:none}
+#panelAddCourt .bc-ct-label{margin:0 0 7px;font-size:12px;font-weight:600;color:#667085}
+#mainSidebar #bcVariants button{padding:4px 5px;font-family:inherit}
+
+#panelAddCourt #customSizeBox{margin-top:14px}
+#panelAddCourt #customSizeBox label{margin-top:0;font-size:12px;font-weight:600;color:#667085}
+#panelAddCourt #customSizeBox input{min-width:0;font-family:inherit;font-size:13px;font-weight:600;color:#152033}
+#panelAddCourt #customSizeBox input:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--bc-soft)}
+#bcCourtFacts{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px;padding:9px 11px;border-radius:9px;background:#f6f8fb;font-size:12.5px;color:#667085}
+#bcCourtFacts b{font-weight:700;color:#152033;text-align:right;font-variant-numeric:tabular-nums}
+#panelAddCourt #sizeWarning:empty{display:none}
+#panelAddCourt #sizeWarning{margin-top:8px;font-size:12.5px}
+#panelAddCourt #addCourt{min-height:42px;border-radius:9px;font-family:inherit;font-size:13.5px!important}
+#panelAddCourt :is(#halfBasketballOptionBox,#futsalDetailToggleBox){margin-top:10px!important;padding:0!important;border:0!important;background:none!important}
+#panelAddCourt #futsalDetailToggleBox{margin-top:16px!important;padding-top:12px!important;border-top:1px solid #edf0f4!important}
+#panelAddCourt #halfBasketballOptionBox>div:first-child{display:none}
+#panelAddCourt #futsalDetailToggleBox>div:first-child{font-size:12px!important;font-weight:600!important;color:#667085}
+
+@media(max-width:900px){
+  /* Butang Add Court sentiasa boleh dicapai dalam helaian telefon. */
+  #mainSidebar #panelAddCourt{overflow:clip}
+  #panelAddCourt #addCourt{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 8px #fff}
+  #bcSportGrid svg{max-width:66px}
+}
+</style>
+<script>
+(function setupAddCourtPicker(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  // Setiap sukan dengan versinya. Jenis baharu daripada Court Standards yang tiada di sini dapat kad sendiri.
+  const SPORTS=[
+    ["Pickleball",{pickleball:"Standard"}],
+    ["Badminton",{badminton:"Standard",badmintonmix:"Mix Takraw"}],
+    ["Sepak Takraw",{sepak_takraw:"Standard",sepak_takraw_custom:"Custom Fit"}],
+    ["Basketball",{basketball:"Standard",basketball_v2:"V2",basketball_custom:"Custom",half_basketball:"Half"}],
+    ["Netball",{netball:"Standard",netball_custom:"Custom"}],
+    ["Volleyball",{volleyball:"Standard"}],
+    ["Futsal",{futsal:"Standard",futsal_custom:"Custom"}],
+    ["Handball",{handball:"Standard",handball_custom:"Custom"}],
+    ["Tennis",{tennis:"Standard"}]
+  ];
+  // Lakaran ringkas 60 x 30; warna diambil daripada warna default court.
+  const ART={
+    pickleball:'<path d="M21 2h18v26H21z" fill="ACCENT"/><path d="M30 2v26M2 15h19M39 15h19"/>',
+    badminton:'<path d="M2 4.500h56M2 25.500h56M6 2v26M54 2v26M22 2v26M38 2v26M30 2v26M2 15h20M38 15h20"/>',
+    sepak_takraw:'<path d="M30 2v26M26 2a4 4 0 0 0 8 0M26 28a4 4 0 0 1 8 0"/><circle cx="14" cy="15" r="3.2"/><circle cx="46" cy="15" r="3.2"/>',
+    basketball:'<path d="M30 2v26M2 10h11v10H2M58 10H47v10h11M2 4.500h6a10.500 10.500 0 0 1 0 21H2M58 4.500h-6a10.500 10.500 0 0 0 0 21h6"/><circle cx="30" cy="15" r="4.200"/>',
+    netball:'<path d="M20.700 2v26M39.300 2v26M2 6a9 9 0 0 1 0 18M58 6a9 9 0 0 0 0 18"/><circle cx="30" cy="15" r="2.400"/>',
+    volleyball:'<path d="M20.700 2h18.600v26H20.700z" fill="ACCENT"/><path d="M30 2v26"/>',
+    futsal:'<path d="M30 2v26M2 5.500a7 7 0 0 1 7 7v5a7 7 0 0 1-7 7M58 5.500a7 7 0 0 0-7 7v5a7 7 0 0 0 7 7"/><circle cx="30" cy="15" r="4.500"/>',
+    handball:'<path d="M30 2v26M2 4.500a9 9 0 0 1 9 9v3a9 9 0 0 1-9 9M58 4.500a9 9 0 0 0-9 9v3a9 9 0 0 0 9 9"/><path d="M8 2.500a13 13 0 0 1 7 11v3a13 13 0 0 1-7 11M52 2.500a13 13 0 0 0-7 11v3a13 13 0 0 0 7 11" stroke-dasharray="2.500 2"/>',
+    tennis:'<path d="M2 5.500h56M2 24.500h56M16 5.500v19M44 5.500v19M16 15h28M30 2v26"/>'
+  };
+  const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value||"")?value:fallback;
+  function art(key){
+    const type=COURT_TYPES[key]||{};
+    const accent=hex(type.kitchen||type.accent,"none");
+    return '<svg viewBox="0 0 60 30" aria-hidden="true"><rect width="60" height="30" fill="'+hex(type.fill,"#1b427a")+'"/>'+
+      '<g fill="none" stroke="#fff" stroke-width="1"><path d="M2 2h56v26H2z"/>'+(ART[key]||"").replace(/ACCENT/g,accent)+'</g></svg>';
+  }
+
+  let select,grid,variants,variantBox,facts,groups=[],signature="";
+
+  function readGroups(){
+    const left=new Map([...select.options].map(option=>[option.value,option.textContent.trim()]));
+    const result=[];
+    SPORTS.forEach(([name,items])=>{
+      const keys=Object.keys(items).filter(key=>left.has(key));
+      if(!keys.length) return;
+      const list=keys.map(key=>({key,label:items[key],full:left.get(key)}));
+      keys.forEach(key=>left.delete(key));
+      result.push({name:keys.length===1?list[0].full:name,art:Object.keys(items)[0],items:list});
+    });
+    left.forEach((name,key)=>result.push({name,art:key,items:[{key,label:name,full:name}]}));
+    return result;
+  }
+
+  function choose(key){
+    if(select.value===key) return;
+    select.value=key;
+    select.dispatchEvent(new Event("change",{bubbles:true}));
+    sync();
+  }
+  function radio(text,title){
+    const button=document.createElement("button");
+    button.type="button";
+    button.setAttribute("role","radio");
+    button.title=title;
+    const label=document.createElement("span");
+    label.textContent=text;
+    button.appendChild(label);
+    return button;
+  }
+  function mark(button,on){
+    button.setAttribute("aria-checked",String(on));
+    button.tabIndex=on?0:-1;
+  }
+  function arrows(box,columns){
+    box.addEventListener("keydown",event=>{
+      const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:columns,ArrowUp:-columns}[event.key];
+      if(!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const buttons=[...box.children],next=buttons[buttons.indexOf(document.activeElement)+step];
+      if(next){next.click();next.focus();}
+    });
+  }
+
+  function sync(){
+    const now=[...select.options].map(option=>option.value+"="+option.textContent+"="+(COURT_TYPES[option.value]?.fill||"")).join("|");
+    if(now!==signature){
+      signature=now;
+      groups=readGroups();
+      grid.replaceChildren(...groups.map(group=>{
+        const button=radio(group.name,group.items.map(item=>item.full).join(", "));
+        button.insertAdjacentHTML("afterbegin",art(group.art));
+        button.addEventListener("click",()=>{
+          if(!group.items.some(item=>item.key===select.value)) choose(group.items[0].key);
+        });
+        return button;
+      }));
+      variants.dataset.keys="";
+    }
+    const at=groups.findIndex(group=>group.items.some(item=>item.key===select.value)),current=groups[at];
+    [...grid.children].forEach((button,index)=>mark(button,index===at));
+    const items=current?.items||[],keys=items.map(item=>item.key).join("|");
+    variantBox.hidden=items.length<2;
+    if(variants.dataset.keys!==keys){
+      variants.dataset.keys=keys;
+      variants.replaceChildren(...items.map(item=>{
+        const button=radio(item.label,item.full);
+        button.dataset.value=item.key;
+        button.addEventListener("click",()=>choose(item.key));
+        return button;
+      }));
+    }
+    [...variants.children].forEach(button=>mark(button,button.dataset.value===select.value));
+
+    // sizeInfo ditulis oleh kod asal: "Saiz ditetapkan: ..." atau "Julat dibenarkan: ... · nota".
+    const [main,...note]=(byId("sizeInfo")?.textContent||"").split(" · ");
+    const cut=main.indexOf(": ");
+    const label=main.startsWith("Julat")?"Julat":"Saiz";
+    if(facts.firstChild.textContent!==label) facts.firstChild.textContent=label;
+    const value=cut<0?main:main.slice(cut+2);
+    if(facts.lastChild.textContent!==value) facts.lastChild.textContent=value;
+    facts.title=note.join(" · ");
+  }
+
+  function makeSwitch(id,label){
+    const input=byId(id),row=input?.closest(".inline"),text=row?.querySelector("span");
+    if(!text) return;
+    row.classList.add("bc-switch");
+    if(label) text.textContent=label;
+    input.setAttribute("aria-label",text.textContent.trim());
+    row.addEventListener("click",event=>{if(event.target!==input) input.click();});
+  }
+
+  function init(){
+    select=byId("courtType");
+    const add=byId("addCourt"),info=byId("sizeInfo");
+    if(!select||!add||!info||byId("bcSportGrid")) return;
+    const label=select.previousElementSibling;
+    if(label?.tagName==="LABEL") label.classList.add("bc-ct-source");
+    select.classList.add("bc-ct-source");
+
+    grid=document.createElement("div");
+    grid.id="bcSportGrid";
+    grid.setAttribute("role","radiogroup");
+    grid.setAttribute("aria-label","Jenis court");
+    variantBox=document.createElement("div");
+    variantBox.id="bcVariantBox";
+    variantBox.innerHTML='<div class="bc-ct-label">Versi</div><div id="bcVariants" class="bc-seg" role="radiogroup" aria-label="Versi court"></div>';
+    variants=variantBox.lastChild;
+    select.after(grid,variantBox);
+    arrows(grid,3);
+    arrows(variants,1);
+
+    facts=document.createElement("div");
+    facts.id="bcCourtFacts";
+    facts.innerHTML="<span></span><b></b>";
+    info.after(facts);
+    const half=byId("halfBasketballOptionBox");
+    if(half) add.before(half);
+    makeSwitch("newHalfBballCenterCircle","Half centre circle");
+    const futsal=byId("futsalDetailToggleBox")?.firstElementChild;
+    if(futsal) futsal.textContent="Ukuran futsal standard";
+    [["futsalToggleCenterCircle","Bulatan tengah Ø 6 m"],["futsalToggleDArc","Bulatan D, R 6 m"],["futsalToggleGoalWidth","Tiang goal 3 m"],
+     ["futsalToggleSecondPenalty","Second penalty 10 m"],["futsalToggleSubstitutionZone","Substitution zone 5 m"],["futsalToggleCornerArc","Corner arc R 0.25 m"]
+    ].forEach(([id,text])=>makeSwitch(id,text));
+
+    // updateAddCourtForm() menulis sizeInfo setiap kali jenis, unit atau Court Standards berubah.
+    new MutationObserver(sync).observe(info,{childList:true,characterData:true,subtree:true});
+    new MutationObserver(sync).observe(select,{childList:true});
+    sync();
+  }
+  // Selepas part045 menyusun panel kiri.
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
