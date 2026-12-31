@@ -1,0 +1,249 @@
+<style id="bcSitePanelStyle">
+/* =====================================================================
+   Bahagian Site: tiga kumpulan (Bentuk, Ukuran, Kawasan / walkway).
+   Lapisan paparan sahaja. Medan asal kekal sebagai sumber nilai; butang
+   segmen hanya menukar nilai select asal dan menghantar event "change".
+   ===================================================================== */
+#panelSiteBody{padding:0!important}
+#panelSite .bc-site-group{padding:13px 12px 14px}
+#panelSite .bc-site-group+.bc-site-group{border-top:1px solid #edf0f4}
+#panelSite .bc-site-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;margin-bottom:8px}
+#panelSite .bc-site-title{font-size:13px;font-weight:700;color:#152033}
+#panelSite label:not(.bc-switch){font-size:12px;font-weight:600;color:#667085}
+#panelSite :is(input:not([type=checkbox]):not([type=range]),select){font-family:inherit;font-size:13px;font-weight:600;color:#152033;min-width:0}
+#panelSite :is(input,select):focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--bc-soft)}
+#panelSite button{font-family:inherit}
+#panelSite .bc-seg-source,#panelSite label.bc-seg-source{display:none!important}
+
+.bc-seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:#eef1f5}
+.bc-seg[hidden]{display:none}
+#mainSidebar .bc-seg button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:0;min-height:32px;padding:4px 6px;border:0;border-radius:7px;background:none;
+  color:#475467;font-size:12.5px!important;font-weight:600;line-height:1.2;white-space:nowrap;transition:background .15s ease}
+#mainSidebar .bc-seg button:hover:not(:disabled):not([aria-checked="true"]){color:var(--accent)}
+#mainSidebar .bc-seg button[aria-checked="true"]{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(15,23,42,.16)}
+#mainSidebar .bc-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#mainSidebar .bc-seg button:disabled{opacity:.45;cursor:not-allowed}
+#mainSidebar .bc-seg.bc-seg-tall button{flex-direction:column;gap:4px;padding:8px 4px}
+#mainSidebar .bc-seg.bc-seg-small button{flex:0 0 auto;min-width:36px;min-height:26px;padding:2px 9px;font-size:12px!important}
+
+#panelSite .bc-seg-label{margin:12px 0 6px;font-size:12px;font-weight:600;color:#667085}
+#panelSite .bc-seg-label[hidden]{display:none}
+#panelSite .bc-site-group>.row{margin-top:0!important}
+#panelSite .bc-site-group>.row label,#panelSite .bc-site-head+label{margin-top:0}
+#panelSite :is(#siteLockAreaBox,#bcCircleSitePanel){padding:0!important;border:0!important;background:none!important}
+/* Kandungan kotak nisbah ialah hint yang tersembunyi; nilainya ditunjuk pada baris keluasan. */
+#panelSite #siteLockRatioBox{display:none!important}
+#bcSiteFacts{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding:9px 11px;border-radius:9px;background:#f6f8fb;font-size:12.5px;color:#667085}
+#bcSiteFacts b{font-weight:700;color:#152033;font-variant-numeric:tabular-nums;text-align:right}
+
+/* Custom shape */
+#panelSite #customSiteTools{margin-top:10px!important;padding-top:4px}
+#panelSite #customSiteAreaManager{margin:0 0 4px!important;padding:0!important;border:0!important;background:none!important}
+#panelSite #customSiteTools .row{gap:6px}
+#panelSite #customSiteTools .row button{min-height:36px;padding:6px 5px;font-weight:600;line-height:1.2}
+#panelSite #customSiteTools .row:has(#deleteCustomSiteArea) #deleteCustomSiteArea{grid-column:1/-1}
+#panelSite #customSiteTools .row:has(#moveCustomSiteArea){grid-template-columns:repeat(3,minmax(0,1fr))}
+
+#panelSite #customSiteTools .row button:not(.danger):not([aria-pressed="true"]):not(:disabled){color:#344054}
+#panelSite #customSiteTools .row button:disabled{opacity:.5;cursor:not-allowed}
+#panelSite #customSiteTools .row button.danger{background:#fff;border-color:var(--bc-line)}
+#panelSite #customSiteTools .row button.danger:hover:not(:disabled){background:#fff5f4;border-color:#f3b4af}
+
+/* Warna */
+#panelSite #bcWalkwayColourTone{margin:6px 0 10px;padding:0;border:0;border-radius:0;background:none;gap:9px}
+#panelSite #bcWalkwayToneSample{width:34px;height:34px;flex-basis:34px;border-radius:9px}
+#panelSite .bc-wt-sample{gap:9px;flex:1}
+#panelSite #bcWalkwayToneName{max-width:none;font-size:13px}
+#panelSite #bcWalkwayToneArea{max-width:none;font-size:11.5px}
+#panelSite .bc-wt-head>.bc-wt-sample>div{overflow:hidden}
+#panelSite #bcWalkwayToneReset{border-color:transparent;background:none;color:var(--accent);font-weight:600}
+#panelSite #bcWalkwayToneReset:disabled{color:#667085}
+#panelSite #bcWalkwayToneReset:hover:not(:disabled){background:var(--bc-soft)}
+#panelSite #bcWalkwayToneRange{accent-color:var(--accent)}
+#panelSite #sitePalette{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;margin-top:0}
+#panelSite #sitePalette .swatch{width:100%;height:auto;aspect-ratio:1;padding:0;border-radius:8px}
+#panelSite #sitePalette .swatch.is-selected{border:1px solid rgba(0,0,0,.18);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent);transform:none}
+#panelSite #sitePalette .swatch.is-selected::before{display:none}
+#panelSite #sitePalette .swatch::after{font-size:11px;font-weight:600}
+/* Nama warna di tepi tidak terpotong oleh sempadan panel. */
+#panelSite #sitePalette .swatch:is(:nth-child(8n+1),:nth-child(8n+2))::after{left:0;transform:none}
+#panelSite #sitePalette .swatch:is(:nth-child(8n+7),:nth-child(8n))::after{left:auto;right:0;transform:none}
+
+/* Palette Admin */
+#bcPaletteAdmin{margin-top:14px;border:1px solid var(--bc-line);border-radius:10px;background:#fff}
+#bcPaletteAdmin>summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:9px;cursor:pointer;list-style:none;font-size:12.5px;font-weight:600;color:#344054}
+#bcPaletteAdmin>summary::-webkit-details-marker{display:none}
+#bcPaletteAdmin>summary:hover{background:#f6f9fc}
+#bcPaletteAdmin>summary:focus-visible{outline:2px solid var(--accent)}
+#bcPaletteAdmin>summary::after{content:"";width:6px;height:6px;margin:-3px 2px 0 auto;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
+#bcPaletteAdmin[open]>summary::after{margin-top:3px;transform:rotate(-135deg)}
+#bcPaletteAdmin .custom-colour-box{margin:0;padding:4px 12px 12px;border:0;background:none}
+#bcPaletteAdmin .custom-colour-box>strong{display:none}
+#bcPaletteAdmin #addCustomColour{min-height:36px;color:var(--accent);border-color:var(--accent)}
+#bcPaletteAdmin .custom-colour-list{gap:0;max-height:240px;margin-top:10px;border-top:1px solid #edf0f4}
+#bcPaletteAdmin .custom-colour-item{padding:7px 2px;border:0;border-bottom:1px solid #edf0f4;border-radius:0;background:none}
+#bcPaletteAdmin .custom-colour-item b{font-size:12.5px;font-weight:600}
+#bcPaletteAdmin .custom-colour-item span small{font-size:11.5px}
+#bcPaletteAdmin .custom-colour-delete{width:30px;height:30px;padding:0;border-radius:7px;color:#98a2b3}
+#bcPaletteAdmin .custom-colour-delete:hover{background:#fff5f4;color:#b42318}
+</style>
+<script>
+(function setupSitePanel(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const svg=path=>'<svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';
+  const syncs=[];
+
+  function group(title){
+    const box=document.createElement("div");
+    box.className="bc-site-group";
+    box.setAttribute("role","group");
+    box.setAttribute("aria-label",title);
+    box.innerHTML='<div class="bc-site-head"><span class="bc-site-title">'+title+'</span></div>';
+    return box;
+  }
+
+  // Butang segmen bagi select sedia ada. Select kekal dalam halaman dan menjadi sumber nilai.
+  function segmented(select,{label,names,icons={},style=""}){
+    const seg=document.createElement("div");
+    seg.className="bc-seg "+style;
+    seg.dataset.for=select.id;
+    seg.setAttribute("role","radiogroup");
+    seg.setAttribute("aria-label",label);
+    [...select.options].forEach(option=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.dataset.value=option.value;
+      button.title=option.textContent.replace(/^[^\p{L}]+/u,"").trim();
+      button.setAttribute("role","radio");
+      button.setAttribute("aria-label",button.title);
+      button.innerHTML=(icons[option.value]?svg(icons[option.value]):"")+"<span></span>";
+      button.lastChild.textContent=names[option.value]||button.title;
+      seg.appendChild(button);
+    });
+    const pick=value=>{
+      if(select.disabled || select.value===value) return;
+      select.value=value;
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+      sync();
+    };
+    seg.addEventListener("click",event=>{
+      const button=event.target.closest("button");
+      if(button) pick(button.dataset.value);
+    });
+    seg.addEventListener("keydown",event=>{
+      const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];
+      if(!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const buttons=[...seg.children],at=buttons.findIndex(button=>button.dataset.value===select.value);
+      const next=buttons[(at+step+buttons.length)%buttons.length];
+      pick(next.dataset.value);
+      next.focus();
+    });
+    select.classList.add("bc-seg-source");
+    document.querySelector('label[for="'+select.id+'"]')?.classList.add("bc-seg-source");
+    syncs.push(()=>{
+      seg.hidden=select.style.display==="none";
+      [...seg.children].forEach(button=>{
+        const on=button.dataset.value===select.value;
+        button.setAttribute("aria-checked",String(on));
+        button.tabIndex=on?0:-1;
+        button.disabled=select.disabled;
+      });
+    });
+    return seg;
+  }
+
+  function sync(){
+    syncs.forEach(run=>run());
+    const facts=byId("bcSiteFacts");
+    if(!facts) return;
+    const ratio=state.siteShapeMode==="rect" && state.siteSizeMode==="lock_ratio";
+    const text=(byId("siteAreaBadge")?.textContent||"").split(": ").pop();
+    const label=ratio?"Keluasan · Nisbah":"Keluasan";
+    const value=ratio?text+" · "+Number(state.siteLockedRatio).toFixed(2)+" : 1":text;
+    if(facts.firstChild.textContent!==label) facts.firstChild.textContent=label;
+    if(facts.lastChild.textContent!==value) facts.lastChild.textContent=value;
+  }
+  let queued=false;
+  function later(){
+    if(queued) return;
+    queued=true;
+    setTimeout(()=>{queued=false;sync();},30);
+  }
+
+  // Kod asal menulis semula teks butang ini, jadi emoji dibuang setiap kali ia berubah.
+  function plainText(id){
+    const el=byId(id);
+    if(!el) return;
+    const clean=()=>{
+      const text=el.textContent.replace(/^[^\p{L}\p{N}+]+/u,"");
+      if(text!==el.textContent) el.textContent=text;
+    };
+    clean();
+    new MutationObserver(clean).observe(el,{childList:true,characterData:true,subtree:true});
+  }
+
+  function init(){
+    const body=byId("panelSiteBody"),shape=byId("siteShapeMode"),unit=byId("measurementUnit"),mode=byId("siteSizeMode");
+    if(!body||!shape||!unit||!mode||body.querySelector(".bc-site-group")) return;
+    const rest=[...body.children];
+    const labelOf=id=>body.querySelector('label[for="'+id+'"]');
+
+    const shapes=group("Bentuk");
+    shapes.append(labelOf("siteShapeMode"),shape,segmented(shape,{label:"Bentuk kawasan tapak",style:"bc-seg-tall",
+      names:{rect:"Rectangle",circle:"Circle",custom:"Custom"},
+      icons:{rect:'<rect x="3" y="6" width="18" height="12" rx="1"/>',circle:'<circle cx="12" cy="12" r="8"/>',custom:'<path d="M4 9l7-5 9 4-2 11-11 1z"/>'}}));
+    const clip=byId("bcClipCourtsToSite")?.closest("#panelSiteBody>div");
+    if(clip) shapes.append(clip);
+    shapes.append(byId("customSiteTools"));
+
+    const sizes=group("Ukuran");
+    sizes.firstChild.append(segmented(unit,{label:"Unit ukuran",style:"bc-seg-small",names:{m:"m",ft:"ft",mix:"Mix"}}));
+    sizes.append(labelOf("measurementUnit"),unit);
+    const circle=byId("bcCircleSitePanel");
+    if(circle) sizes.append(circle);
+    sizes.append(byId("siteW").closest(".row"));
+    const modeLabel=document.createElement("div");
+    modeLabel.className="bc-seg-label";
+    modeLabel.textContent="Mod saiz";
+    const modes=segmented(mode,{label:"Mod saiz",names:{manual:"Manual",lock_area:"Lock Area",lock_ratio:"Lock Ratio"}});
+    syncs.push(()=>{modeLabel.hidden=modes.hidden;});
+    sizes.append(labelOf("siteSizeMode"),mode,modeLabel,modes,byId("siteLockAreaBox"),byId("siteLockRatioBox"),byId("siteResizeHint"));
+    const facts=document.createElement("div");
+    facts.id="bcSiteFacts";
+    facts.innerHTML="<span></span><b></b>";
+    sizes.append(facts);
+
+    const surface=group("Kawasan / walkway");
+    // Apa-apa medan lain yang belum dipindahkan kekal mengikut susunan asal.
+    surface.append(...rest.filter(el=>el.parentElement===body));
+    const brandLabel=surface.querySelector('label[for="siteBrandSystem"]');
+    if(brandLabel) brandLabel.textContent="Jenama";
+    const colourLabel=[...surface.querySelectorAll(":scope>label")].find(label=>label.textContent.trim()==="Warna kawasan / walkway");
+    if(colourLabel) colourLabel.textContent="Warna";
+    const admin=surface.querySelector(".admin-only-colour-panel");
+    if(admin){
+      const details=document.createElement("details");
+      details.id="bcPaletteAdmin";
+      details.className="admin-only-colour-panel";
+      details.innerHTML="<summary>Urus palette (Admin)</summary>";
+      admin.before(details);
+      details.append(admin);
+    }
+    body.append(shapes,sizes,surface);
+
+    ["duplicateCustomSiteArea","moveCustomSiteArea","toggleCustomSiteAreaVisibility","toggleCustomSiteAreaLock","startCustomSiteDraw"].forEach(plainText);
+    // Lencana keluasan ditulis semula pada setiap render, termasuk selepas Undo, Open dan tukar Option.
+    const badge=byId("siteAreaBadge");
+    if(badge) new MutationObserver(later).observe(badge,{childList:true,characterData:true,subtree:true});
+    document.addEventListener("change",later);
+    sync();
+  }
+  // Selepas part045 menyusun panel kiri.
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
