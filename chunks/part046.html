@@ -1,0 +1,209 @@
+<style id="bcTopBarStyle">
+/* =====================================================================
+   Bahagian atas: satu baris utama, satu baris Group/Option, toolbar ringan.
+   Lapisan paparan sahaja. Elemen sedia ada dipindahkan bersama id dan event.
+   ===================================================================== */
+#bcAccountBar{display:flex;align-items:center;gap:8px}
+#bcAccount{position:relative;flex:0 0 auto}
+#bcAccountButton{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid var(--bc-line);border-radius:50%;background:#f0f3f7;color:#475467}
+#bcAccountButton:hover,#bcAccountButton[aria-expanded="true"]{background:var(--bc-soft);color:var(--accent);border-color:var(--accent)}
+#bcAccountMenu{position:absolute;right:0;top:calc(100% + 8px);z-index:240;width:230px;padding:8px;border:1px solid var(--bc-line);border-radius:12px;background:#fff;box-shadow:0 16px 36px rgba(15,23,42,.18)}
+#bcAccountMenu[hidden]{display:none}
+#bcAccountMenu .admin-user-badge{display:block;padding:6px 10px 2px;background:none;color:#152033;font-size:13.5px;font-weight:700}
+#bcAccountMenu small{display:block;padding:0 10px 9px;margin-bottom:6px;border-bottom:1px solid #edf0f4;color:#667085;font-size:12px}
+#bcAccountMenu button{display:block;width:100%!important;height:38px;padding:0 10px!important;border:0!important;border-radius:8px!important;background:#fff!important;color:#344054!important;text-align:left;font-size:13px!important;font-weight:600!important}
+#bcAccountMenu button[hidden]{display:none}
+#bcAccountMenu button:hover{background:var(--bc-soft)!important;color:var(--accent)!important}
+header:has(#bcAccountMenu:not([hidden])){position:relative;z-index:130}
+#bcAccountBar #bcDashButton{border-color:transparent!important;background:none!important;color:#344054!important;font-size:13px!important;font-weight:600!important}
+#bcAccountBar #bcDashButton:hover{background:var(--bc-soft)!important;color:var(--accent)!important}
+
+:is(#projectBar,.workspace>.toolbar,#bcAccountBar,#bcMobileNav) :is(button,input,select,summary){font-family:inherit}
+
+/* Anak panah menu yang seragam */
+.top-export-caret,#driveCloudMenu>summary>span{display:none!important}
+#driveCloudMenu>summary::after,#topExportMenu>summary::after{
+  content:"";width:6px;height:6px;margin:-3px 2px 0 3px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
+
+/* ---------- Toolbar ---------- */
+.workspace>.toolbar :is(#undoAction,#redoAction,#fitAll,#fitSiteView,#zoomOutButton,#zoomInButton,#artworkPickAll,#bcBulkBrandButton,#artworkPickClear,#artworkPickMode[aria-pressed="false"],#toolsMenuButton:not(.tool-active),#bcAlignToggle[aria-pressed="false"]){
+  border-color:transparent;background:none;color:#344054;font-weight:600!important}
+.workspace>.toolbar :is(#undoAction,#redoAction,#fitAll,#fitSiteView,#zoomOutButton,#zoomInButton,#artworkPickAll,#bcBulkBrandButton,#artworkPickClear,#artworkPickMode[aria-pressed="false"],#toolsMenuButton:not(.tool-active),#bcAlignToggle[aria-pressed="false"]):hover:not(:disabled){
+  background:var(--bc-soft);color:var(--accent)}
+.workspace>.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.workspace>.toolbar :is(#undoAction,#redoAction){font-size:0!important;gap:0;width:38px;padding:0!important;justify-content:center}
+.workspace>.toolbar :is(#undoAction,#redoAction):disabled{background:none;opacity:.35}
+.workspace>.toolbar #fitAll{margin-left:0}
+.workspace>.toolbar .tools-menu-wrap{margin-left:0}
+.workspace>.toolbar .app-zoom-group{gap:0;border:1px solid var(--bc-line);border-radius:9px;overflow:hidden}
+.workspace>.toolbar .app-zoom-group button{min-width:36px;border-radius:0!important;font-size:13px!important}
+.workspace>.toolbar .app-zoom-group button:focus-visible{outline-offset:-2px}
+.workspace>.toolbar .app-zoom-group #fitSiteView{border-left-color:var(--bc-line);border-right-color:var(--bc-line)}
+#artworkPickCount:empty{display:none}
+.bc-sep{flex:0 0 1px;width:1px;height:22px;margin:0 4px;background:var(--bc-line)}
+#artworkPickMode,#artworkPickAll{display:inline-flex;align-items:center;gap:6px}
+#artworkPickMode::before,#artworkPickAll::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:var(--bc-m) center/contain no-repeat;mask:var(--bc-m) center/contain no-repeat}
+#artworkPickMode{--bc-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12'/%3E%3Cpath d='M16 8V4H4v12h4M11 14l2 2 4-4'/%3E%3C/svg%3E")}
+#artworkPickAll{--bc-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12l3 3 5-6'/%3E%3C/svg%3E")}
+
+#bcPages{display:contents}
+#projectBar #editProjectGroupName .bc-ico{width:16px;height:16px}
+
+@media(min-width:901px){
+  header.bc-moved{display:none}
+  #projectBar.project-bar{padding:0 18px;transition:none;box-shadow:0 2px 8px rgba(16,24,40,.05)}
+  #projectBar .project-bar-main{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+  #projectBar .binacourt-brand{order:1;height:56px;flex:0 0 auto;padding-right:14px}
+  #projectBar .binacourt-brand .admin-login-logo{width:36px!important;height:36px!important}
+  #projectBar .binacourt-brand-name{font-size:19px}
+  #projectBar .binacourt-brand-tagline{display:none}
+  #projectBar .project-title-autocomplete{order:2;flex:1 1 0;min-width:120px;padding-left:12px;border-left:1px solid var(--bc-line)}
+  #projectBar .project-title-autocomplete>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #projectBar #projectTitle{height:38px;max-width:900px;padding:0 10px;border-color:transparent;background:none;font-size:14.5px;font-weight:700;color:#152033;text-overflow:ellipsis}
+  #projectBar #projectTitle::placeholder{font-weight:500;color:#667085}
+  #projectBar #projectTitle:hover{border-color:var(--bc-line)}
+  #projectBar #projectTitle:focus{border-color:var(--accent);background:#fff;outline:none;box-shadow:0 0 0 3px var(--bc-soft)}
+  #projectBar .project-bar-actions{order:3;flex:0 0 auto;gap:4px}
+  #projectBar .project-bar-actions :is(#loadProject,#driveCloudMenu>summary){border-color:transparent;background:none;color:#344054;font-weight:600}
+  #projectBar .project-bar-actions :is(#loadProject,#driveCloudMenu>summary):hover,#projectBar #driveCloudMenu[open]>summary{background:var(--bc-soft);color:var(--accent)}
+  #projectBar .project-bar-actions #saveProject{order:1;padding:7px 14px}
+  #projectBar .project-bar-actions #topExportMenu{order:2;margin-left:4px}
+  #projectBar #bcAccountBar{order:4;flex:0 0 auto;padding-left:12px;border-left:1px solid var(--bc-line)}
+
+  /* Baris kedua: Group dan Option */
+  #bcPages{order:5;flex:1 0 100%;display:flex;align-items:center;gap:22px;margin:0 -18px;padding:6px 18px;border-top:1px solid #edf0f4;background:#fafbfd}
+  #bcPages .project-bar-field{display:flex;align-items:center;gap:9px;flex:0 1 460px;min-width:0}
+  #bcPages .project-bar-field>label{flex:0 0 auto;margin:0;font-size:12px;font-weight:600;color:#667085}
+  #projectBar #bcPages :is(.group-inline-control,.option-inline-control){flex:1;display:flex;gap:0;min-width:0;border:1px solid var(--bc-line);border-radius:9px;background:#fff}
+  #projectBar #bcPages :is(select,input){flex:1;height:34px;min-width:0;padding-top:0;padding-bottom:0;border:0;border-radius:9px 0 0 9px;background-color:transparent;font-size:13px;font-weight:600}
+  #projectBar #bcPages :is(.group-inline-control,.option-inline-control)>button{
+    flex:0 0 34px;width:34px!important;min-width:34px!important;height:34px!important;border:0;border-left:1px solid #edf0f4;border-radius:0;background:none;color:#475467}
+  #projectBar #bcPages :is(.group-inline-control,.option-inline-control)>button:hover:not(:disabled){background:var(--bc-soft);color:var(--accent)}
+  #projectBar #bcPages :is(.group-inline-control,.option-inline-control)>button.remove:hover:not(:disabled){background:#fff5f4;color:#b42318}
+  #projectBar #bcPages :is(.group-inline-control,.option-inline-control)>button:disabled{opacity:.35}
+  #projectBar #bcPages .group-inline-control>button.is-saving{background:var(--accent);color:#fff}
+  #projectBar #bcPages .group-inline-control>button:last-of-type,#projectBar #bcPages #bcOptionMore{border-radius:0 8px 8px 0}
+  .workspace>.toolbar{padding:6px 8px;gap:4px}
+  .workspace>.toolbar #artworkMultiBar{gap:2px!important}
+}
+@media(min-width:901px) and (max-width:1099px){
+  #projectBar .binacourt-brand-copy{display:none}
+  #projectBar .binacourt-brand{padding-right:2px}
+}
+/* Kekal satu baris pada laptop */
+@media(min-width:901px) and (max-width:1399px){
+  .workspace>.toolbar{gap:2px}
+  .workspace>.toolbar :is(#toolsMenuButton,#fitAll,#bcAlignToggle,#artworkPickMode,#artworkPickAll,#bcBulkBrandButton,#artworkPickClear){padding:8px 7px!important;gap:5px}
+  .workspace>.toolbar .app-zoom-group button{min-width:32px;padding:8px 7px}
+  .workspace>.toolbar .bc-sep{margin:0 2px}
+}
+@media(max-width:900px){
+  .workspace>.toolbar .bc-sep{margin:0 2px}
+}
+</style>
+<script>
+(function setupTopBar(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const phone=window.matchMedia("(max-width:900px)");
+  const svg=path=>'<svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';
+  const header=document.querySelector("header");
+  const brand=header?.querySelector(".binacourt-brand");
+  // Kekal dalam header: skrip lain mencarinya di situ untuk menyuntik butang.
+  const account=header?.querySelector(".header-admin-wrap");
+  const bar=document.createElement("div");
+  bar.id="bcAccountBar";
+  const main=document.querySelector("#projectBar .project-bar-main");
+  if(!header||!brand||!account||!main) return;
+
+  function buildAccountMenu(){
+    const box=document.createElement("div");
+    box.id="bcAccount";
+    box.innerHTML='<button id="bcAccountButton" type="button" aria-label="Akaun" title="Akaun" aria-haspopup="true" aria-expanded="false" aria-controls="bcAccountMenu">'+
+      svg('<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>')+'</button><div id="bcAccountMenu" hidden></div>';
+    const button=box.firstChild,menu=box.lastChild;
+    bar.appendChild(box);
+    account.appendChild(bar);
+    // Butang yang disuntik lewat (contohnya Save as Template) turut dimasukkan. Paparan ikut peranan kekal pada atribut hidden asal.
+    const collect=()=>{
+      [byId("adminUserBadge"),account.querySelector(":scope>small"),byId("bcSaveTemplateDesigner"),byId("adminLogoutBtn")]
+        .forEach(el=>{if(el && el.parentElement!==menu) menu.appendChild(el);});
+      const dash=byId("bcDashButton");
+      if(dash && dash.parentElement!==bar) bar.prepend(dash);
+      if(menu.lastElementChild!==byId("adminLogoutBtn")) menu.appendChild(byId("adminLogoutBtn"));
+    };
+    collect();
+    new MutationObserver(()=>{if([...account.children].some(el=>el!==bar)) collect();}).observe(account,{childList:true});
+    const badge=byId("adminUserBadge");
+    if(badge){
+      const clean=()=>{const text=badge.textContent.replace(/^[^\p{L}]+/u,"");if(text!==badge.textContent) badge.textContent=text;};
+      clean();
+      new MutationObserver(clean).observe(badge,{childList:true,characterData:true,subtree:true});
+    }
+    const setOpen=open=>{menu.hidden=!open;button.setAttribute("aria-expanded",String(open));};
+    button.addEventListener("click",()=>setOpen(menu.hidden));
+    menu.addEventListener("click",event=>{if(event.target.closest("button")) setOpen(false);});
+    document.addEventListener("pointerdown",event=>{if(!box.contains(event.target)) setOpen(false);},true);
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape" && !menu.hidden){setOpen(false);button.focus();}
+    });
+  }
+
+  function buildPages(){
+    const fields=[...main.querySelectorAll(":scope>.project-bar-field:not(.project-title-autocomplete)")];
+    if(!fields.length) return;
+    const pages=document.createElement("div");
+    pages.id="bcPages";
+    fields[0].before(pages);
+    pages.append(...fields);
+    const edit=byId("editProjectGroupName");
+    if(edit){
+      // Kod asal menulis semula "✎" selepas nama disimpan.
+      const draw=()=>{if(edit.textContent.trim()==="✎") edit.innerHTML=svg('<path d="M4 20l1-4L16 5l3 3L8 19z"/>');};
+      draw();
+      new MutationObserver(draw).observe(edit,{childList:true,characterData:true,subtree:true});
+    }
+  }
+
+  function buildToolbar(){
+    const zoom=document.querySelector(".app-zoom-group"),fit=byId("fitSiteView");
+    if(zoom && fit) byId("zoomOutButton")?.after(fit);
+    ["undoAction","redoAction"].forEach(id=>byId(id)?.setAttribute("aria-label",id==="undoAction"?"Undo":"Redo"));
+    [byId("toolsMenuWrap"),zoom,byId("artworkMultiBar")].forEach(el=>{
+      const line=document.createElement("span");
+      line.className="bc-sep";
+      line.setAttribute("aria-hidden","true");
+      el?.before(line);
+    });
+  }
+
+  // Desktop: logo dan akaun duduk dalam bar projek yang melekat di atas. Telefon: kembali ke header.
+  function place(){
+    const desktop=!phone.matches;
+    if((brand.parentElement===main)!==desktop){
+      (desktop?main:header).prepend(brand);
+      (desktop?main:account).append(bar);
+      header.classList.toggle("bc-moved",desktop);
+      window.dispatchEvent(new Event("resize"));
+    }
+  }
+
+  function syncTitle(){
+    const input=byId("projectTitle");
+    if(input && input.title!==input.value) input.title=input.value;
+  }
+
+  function init(){
+    if(byId("bcAccount")) return;
+    buildAccountMenu();
+    buildPages();
+    buildToolbar();
+    place();
+    phone.addEventListener("change",place);
+    byId("projectTitle")?.addEventListener("pointerenter",syncTitle);
+  }
+  const start=()=>setTimeout(init,0);
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
