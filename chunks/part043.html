@@ -1,0 +1,590 @@
+
+<style id="bcTidyLayoutStyle">
+/* =====================================================================
+   Tidy layout: susun atur Court Designer yang lebih kemas.
+   Lapisan paparan sahaja. Ia memindahkan elemen sedia ada (id dan event
+   asal kekal) dan tidak menyentuh state, geometri, simpanan atau PDF.
+   ===================================================================== */
+:root{
+  --accent:#0d5cab;
+  --bc-soft:#eaf2fb;
+  --bc-line:#d5dde8;
+  --bc-stage-offset:320px;
+  --bc-nav-h:0px;
+}
+.bc-ico{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;pointer-events:none}
+.bc-has-ico{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.bc-has-ico[hidden]{display:none!important}
+
+/* ---------- Gaya seragam ---------- */
+header button,header #bcDashButton,header #bcSaveTemplateDesigner,header #adminLogoutBtn,
+#projectBar .project-bar-actions button,
+#projectBar .project-bar-actions summary,
+.toolbar button:not(.court-align-icon):not(.text-size-step):not(.image-size-step),
+#mainSidebar button:not(.sidebar-collapse-toggle){font-size:12.5px!important}
+#projectBar .project-bar-field label,
+#bcProjectInfoPanel label{font-size:11px;letter-spacing:.02em;text-transform:none;color:#475467}
+#projectBar .project-bar-field input,
+#projectBar .project-bar-field select,
+#bcProjectInfoPanel input:not([type=checkbox]),
+#bcProjectInfoPanel select{font-size:13px;height:38px}
+.court-align-toolbar .align-caption,.court-align-toolbar .court-gap-unit,.court-align-toolbar .key-court-label,
+.text-format-toolbar .text-format-label,.image-format-label,
+.mobile-sheet-title span,#bcCourtColourTone .bc-tone-caption,
+.line-control-note,.line-control-head span,.line-control-group-title,.quick-match-sheet label,
+.drive-cloud-head span,.drive-cloud-folder,.drive-cloud-folder b,.drive-cloud-status,
+.panel-number,.top-export-menu .hint,.bc-aquapro-export .bc-aquapro-hint{font-size:11px!important}
+.court-align-toolbar select,.court-align-toolbar .court-gap-wrap input,.text-format-toolbar select,
+.line-control-item span,.line-control-actions button,.drive-cloud-grid button,
+.top-export-menu .export-grid button,.compact-details>summary,.top-export-menu label{font-size:12px!important}
+.mobile-colour-option .mobile-colour-name{font-size:11px}
+.mobile-colour-tab{font-size:12px}
+.mobile-colour-tab.active{background:var(--accent);border-color:var(--accent)}
+.binacourt-brand-tagline{font-size:11px!important;letter-spacing:.06em}
+.panel-number{background:var(--bc-soft);color:var(--accent)}
+.sidebar-panel.is-open .sidebar-panel-heading{color:var(--accent)}
+.tools-menu-wrap>button.tool-active{background:var(--accent);border-color:var(--accent)}
+.top-export-menu-note{display:none}
+.top-export-details>summary,.top-export-details>summary:hover,.top-export-details[open]>summary{
+  background:#fff;color:var(--accent);border-color:var(--accent);box-shadow:none;border-radius:8px}
+.top-export-details>summary:hover,.top-export-details[open]>summary{background:var(--bc-soft)}
+#driveCloudMenu>summary,#driveCloudMenu[open]>summary{min-height:38px;background:#fff;color:#344054;border-color:var(--bc-line)}
+#driveCloudMenu[open]>summary{background:var(--bc-soft)}
+#driveCloudSave{background:var(--accent)!important;border-color:var(--accent)!important}
+#driveCloudNew{background:#fff!important;color:#344054!important;border-color:var(--bc-line)!important}
+#bcBulkBrandButton,#artworkPickMode,#artworkPickAll,#artworkPickClear{padding:9px 12px!important}
+#artworkMultiBar{padding:0!important}
+
+.mobile-edit-toolbar button,
+.mobile-edit-toolbar #mobileColourButton,
+.mobile-edit-toolbar #mobileBrandButton,
+.mobile-edit-toolbar #mobileMatchButton,
+.mobile-edit-toolbar #mobileBoundaryButton:not(.boundary-off){background:#fff;color:#344054;border-color:transparent;font-size:12px}
+.mobile-edit-toolbar button:not(:disabled):hover{background:var(--bc-soft);color:var(--accent)}
+.mobile-edit-toolbar #mobileDeleteButton{background:#fff;color:var(--danger);border-color:transparent}
+.mobile-edit-toolbar #mobileDeleteButton:hover{background:#fff5f5;color:var(--danger)}
+body.bc-colour-open .mobile-edit-toolbar #mobileColourButton{background:var(--bc-soft);color:var(--accent)}
+.mobile-edit-toolbar .mobile-tool-icon{display:inline-flex}
+
+/* ---------- 1. Bahagian atas yang ringkas ---------- */
+#projectBarToggle{display:none!important}
+#projectBar .option-inline-control{grid-template-columns:minmax(0,1fr) 38px 38px 38px}
+#projectBar .option-inline-control{position:relative}
+#projectBar .option-extra-actions{
+  display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:230;width:230px;
+  flex-direction:column;align-items:stretch;gap:4px;padding:8px;
+  border:1px solid var(--bc-line);border-radius:12px;background:#fff;box-shadow:0 16px 36px rgba(15,23,42,.18)}
+#projectBar .option-extra-actions.bc-open{display:flex}
+#projectBar .option-extra-actions>button,
+#projectBar .option-extra-actions>button.project-mini-action,
+#projectBar .option-extra-actions #addBlankProjectPage,
+#projectBar .option-extra-actions .bcStdOptBtn{
+  width:100%!important;height:38px!important;padding:0 10px!important;justify-content:flex-start;
+  border:0!important;background:#fff!important;color:#344054!important;font-size:12.5px!important;font-weight:700!important}
+#projectBar .option-extra-actions>button:hover{background:var(--bc-soft)!important;color:var(--accent)!important}
+#projectBar .option-extra-actions .bc-page-order-panel{top:calc(100% + 6px)}
+
+#bcProjectInfoPanel .project-under-info{margin:0;padding:0;border:0}
+#bcProjectInfoPanel .project-under-info-grid{display:grid;grid-template-columns:1fr;gap:10px}
+#bcProjectInfoPanel .project-under-info-grid label{margin-bottom:4px;font-size:11px}
+#bcProjectInfoPanel .reference-preview{margin-top:10px}
+#bcProjectInfoPanel .reference-preview strong,
+#bcProjectInfoPanel .reference-preview span{font-size:12px}
+#bcProjectInfoPanel .reference-preview span{white-space:normal;overflow-wrap:anywhere}
+#bcProjectInfoPanel .sales-manage-btn{font-size:11px!important}
+#bcAquaProSystem{min-width:0;margin-top:10px}
+#bcAquaProSystem .bc-aquapro-hint{display:none}
+#bcAquaProSystem label{margin:0!important;font-size:12.5px!important;white-space:normal}
+#bcAquaProSystem .bc-aquapro-status{font-size:11px}
+
+/* Align muncul automatik untuk 2+ court; untuk 1 court, buka dengan butang Align. */
+#bcAlignToggle{display:none}
+.toolbar:has(#courtAlignToolbar:not([hidden]) #courtAlignTo:disabled) #bcAlignToggle{display:inline-flex!important}
+#bcAlignToggle[aria-pressed="true"]{background:var(--bc-soft);border-color:var(--accent);color:var(--accent)}
+.toolbar:not(.bc-align-open) #courtAlignToolbar:has(#courtAlignTo:disabled){display:none!important}
+
+#stageWrap{height:calc(100vh - var(--bc-stage-offset));height:calc(100svh - var(--bc-stage-offset));min-height:360px;max-height:none}
+
+@media(min-width:901px){
+  header{height:60px}
+  .project-bar{padding:9px 18px 11px}
+  .project-bar-main{grid-template-columns:minmax(150px,1fr) minmax(230px,1fr) minmax(240px,1fr) auto;gap:14px;align-items:end}
+  #projectBar .project-bar-actions{grid-column:auto;margin:0;justify-content:flex-end}
+  .workspace{padding:12px 18px}
+  .workspace>.toolbar{padding:8px 10px;margin-bottom:10px;box-shadow:0 2px 8px rgba(16,24,40,.05)}
+  .toolbar button:not(.court-align-icon):not(.text-size-step):not(.image-size-step){min-height:36px;padding:8px 11px}
+  .tools-dropdown{max-height:calc(100vh - 240px);overflow:auto;min-width:220px}
+  .canvas-card{padding:10px}
+  .sidebar{max-height:calc(100vh - var(--project-bar-stick-height));position:sticky;top:var(--project-bar-stick-height)}
+  .app{min-height:calc(100vh - var(--bc-top-h,140px))}
+
+  /* Quick editor satu baris di bawah lukisan, bukan di atasnya. */
+  .mobile-edit-toolbar{left:var(--bc-canvas-cx,50%);bottom:12px;width:max-content;max-width:calc(100vw - 40px);
+    padding:5px 6px 5px 22px;gap:2px;border-radius:12px;box-shadow:0 4px 14px rgba(15,23,42,.14)}
+  .mobile-edit-toolbar.show,#mobileEditToolbar.bc-brand-multi.show{display:flex;width:max-content}
+  .mobile-edit-toolbar button{height:38px;width:auto;flex-direction:row;gap:7px;padding:0 11px;border-radius:8px;white-space:nowrap}
+  .mobile-edit-toolbar .mobile-edit-toolbar-drag-handle{left:4px;top:0;transform:none;width:16px;height:100%;padding:0;background:transparent!important}
+  .mobile-edit-toolbar-drag-handle::before{top:50%;transform:translate(-50%,-50%);width:4px;height:22px}
+}
+@media(min-width:901px) and (max-width:1279px){
+  .project-bar-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .project-title-autocomplete{order:1}
+  #projectBar .project-bar-actions{order:2}
+  .project-bar-main>.project-bar-field:not(.project-title-autocomplete){order:3}
+}
+
+/* ---------- 2. Panel warna di sebelah kanan ---------- */
+@media(min-width:1101px){
+  .mobile-colour-sheet,.mobile-colour-sheet.open{
+    left:auto;right:18px;top:var(--bc-dock-top,190px);bottom:14px;width:292px;
+    transform:none;border-radius:12px;padding:12px;overflow-y:auto;border-color:var(--border);
+    box-shadow:0 5px 20px rgba(16,24,40,.08)}
+  .mobile-colour-sheet:not(.open){visibility:hidden}
+  .mobile-sheet-handle{display:none}
+  .mobile-colour-tabs{flex-wrap:wrap;overflow:visible}
+  #mobileColourPalette:not([style*="none"]){display:grid!important;grid-template-columns:repeat(3,1fr);gap:10px 4px;overflow:visible;cursor:default}
+  .mobile-colour-option{width:auto;min-width:0}
+  #bcCourtColourTone{grid-template-columns:1fr auto;gap:8px;margin:6px 0 8px}
+  #bcCourtColourTone .bc-tone-range{grid-column:1/-1;grid-row:2}
+  #bcCourtColourTone .bc-tone-actions{grid-column:2;grid-row:1}
+  #bcToneName{max-width:110px}
+  body.bc-colour-open .canvas-card{margin-right:304px}
+}
+
+/* ---------- 3. Telefon dan tablet kecil: lukisan dahulu ---------- */
+#bcMobileNav,#bcSheetClose{display:none}
+@media(max-width:900px){
+  :root{--bc-nav-h:calc(58px + env(safe-area-inset-bottom))}
+  body{padding-bottom:calc(var(--bc-nav-h) + 8px)}
+  header{height:auto;min-height:52px;padding:6px 12px;flex-wrap:nowrap}
+  header .admin-login-logo{width:36px!important;height:36px!important}
+  .binacourt-brand-tagline,.header-admin-wrap>small{display:none}
+  .header-admin-wrap{flex-wrap:nowrap}
+
+  .project-bar{padding:8px 12px;z-index:90}
+  .project-bar-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  #projectBar .project-option-field{grid-column:auto}
+  #projectBar .project-bar-actions{order:-1;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0;width:100%}
+  #projectBar .project-bar-actions button{width:100%}
+  #driveCloudMenu{width:100%}
+  #driveCloudMenu>summary{justify-content:center}
+  #topExportMenu>summary{display:none}
+  #topExportMenu{position:absolute;width:0;height:0}
+  #projectBar .project-bar-field label{margin-bottom:3px}
+  #projectBar .project-mini-action,#projectBar .group-inline-edit-btn{width:36px!important;min-width:36px!important}
+  /* Tambah / buang / rename dipindah ke baris kedua supaya nama Group dan Option boleh dibaca. */
+  #projectBar .group-inline-control,#projectBar .option-inline-control{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  #projectBar .group-inline-control>select,#projectBar .group-inline-control>input,#projectBar .option-inline-control>select{grid-column:1/-1;width:100%}
+  #projectBar .group-inline-control>button,#projectBar .option-inline-control>button{width:100%!important;height:32px!important}
+  #projectBar .option-extra-actions .bc-page-order-panel{position:fixed;left:12px;right:12px;top:auto;bottom:calc(var(--bc-nav-h) + 8px);width:auto}
+
+  .app{display:block;min-height:0}
+  .workspace{padding:8px}
+  .workspace>.toolbar{position:relative;top:auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;margin-bottom:8px;padding:6px;gap:6px;
+    backdrop-filter:none;-webkit-backdrop-filter:none;scrollbar-width:none;box-shadow:none}
+  .workspace>.toolbar::-webkit-scrollbar{display:none}
+  .workspace>.toolbar>*{flex:0 0 auto}
+  .workspace>.toolbar :is(div,span){flex-wrap:nowrap!important;white-space:nowrap}
+  .workspace>.toolbar :is(select,input){flex:0 0 auto}
+  .workspace>.toolbar button{min-height:36px;white-space:nowrap}
+  .workspace>.toolbar .app-zoom-group,.workspace>.toolbar #artworkMultiBar,.workspace>.toolbar .court-align-toolbar:not([hidden]){display:flex;flex-wrap:nowrap!important}
+  .workspace>.toolbar .image-format-hint{display:none}
+  .workspace>.toolbar #shapeFormatToolbar:not([hidden]){position:static;flex-wrap:nowrap;max-height:none;overflow:visible;border:0;box-shadow:none;padding:0}
+  .workspace>.toolbar #toolsMenuButton{display:none!important}
+  .tools-menu-wrap{margin:0;border:0}
+  .tools-dropdown{position:fixed;left:8px;right:8px;top:auto;bottom:calc(var(--bc-nav-h) + 8px);max-height:60vh;overflow:auto;
+    grid-template-columns:1fr 1fr;border-radius:14px}
+  .tools-dropdown:not([hidden]){display:grid}
+  .workspace>.toolbar .tools-dropdown button{min-height:42px;white-space:normal}
+  body.bc-tools-open .workspace>.toolbar{z-index:125}
+  .canvas-card{position:relative;top:auto;z-index:1;padding:6px;border-radius:12px}
+  #stageWrap{min-height:230px}
+  body.bc-colour-open #stageWrap{min-height:180px}
+
+  /* Panel kiri menjadi helaian bawah. */
+  #mainSidebar{display:none}
+  body.bc-panel-open #mainSidebar{display:block;position:fixed;left:0;right:0;bottom:var(--bc-nav-h);z-index:112;max-height:62vh;overflow:auto;
+    padding:10px 12px;border:0;border-radius:16px 16px 0 0;box-shadow:0 -10px 34px rgba(15,23,42,.22)}
+  body.bc-panel-open .sidebar-topbar{display:flex}
+  body.bc-panel-open #sidebarCollapseToggle{display:none}
+  body.bc-panel-open #bcSheetClose{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border-radius:50%}
+
+  .top-export-menu,.drive-cloud-menu{position:fixed;left:8px;right:8px;top:auto;bottom:calc(var(--bc-nav-h) + 8px);width:auto;max-height:66vh;overflow:auto}
+  body.bc-menu-open .project-bar{z-index:125}
+
+  .mobile-edit-toolbar{left:8px!important;right:8px!important;top:auto!important;bottom:calc(var(--bc-nav-h) + 6px)!important;
+    transform:none!important;width:auto!important;padding:4px;gap:2px;border-radius:12px;overflow-x:auto;scrollbar-width:none;
+    box-shadow:0 4px 14px rgba(15,23,42,.16)}
+  .mobile-edit-toolbar::-webkit-scrollbar{display:none}
+  .mobile-edit-toolbar.show{display:flex}
+  .mobile-edit-toolbar button{flex:1 0 58px;width:auto;height:46px;padding:3px 4px;font-size:11px;border-radius:8px}
+  .mobile-edit-toolbar #mobileColourButton,.mobile-edit-toolbar .mobile-edit-toolbar-drag-handle{display:none}
+
+  .mobile-colour-sheet,.mobile-colour-sheet.open{left:0;right:0;bottom:var(--bc-nav-h);width:auto;border-radius:16px 16px 0 0;max-height:46vh;padding-bottom:10px;overflow-y:auto}
+  .mobile-colour-sheet{transform:translateY(110%);visibility:hidden}
+  .mobile-colour-sheet.open{transform:none;visibility:visible}
+  .mobile-sheet-title span{display:none}
+
+  #bcMobileNav{position:fixed;left:0;right:0;bottom:0;z-index:120;height:var(--bc-nav-h);padding-bottom:env(safe-area-inset-bottom);
+    display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--bc-line)}
+  #bcMobileNav button{border:0;border-radius:0;background:#fff;color:#475467;padding:4px 0;font-size:12px;font-weight:700;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  #bcMobileNav button .bc-ico{width:20px;height:20px}
+  #bcMobileNav button.is-on{color:var(--accent);box-shadow:inset 0 3px var(--accent)}
+  body.admin-locked #bcMobileNav{display:none}
+}
+#bcTidyToast{position:fixed;left:50%;bottom:calc(var(--bc-nav-h) + 74px);transform:translateX(-50%);z-index:130;max-width:calc(100vw - 32px);
+  padding:10px 14px;border-radius:10px;background:#152033;color:#fff;font-size:13px;font-weight:700}
+#bcTidyToast[hidden]{display:none}
+</style>
+<script>
+(function setupTidyLayout(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const phone=window.matchMedia("(max-width:900px)");
+
+  const ICONS={
+    save:'<path d="M5 3h11l4 4v14H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
+    open:'<path d="M3 19V5h6l2 2h8v3"/><path d="M3 19l3-9h16l-3 9z"/>',
+    cloud:'<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.500a4.3 4.3 0 0 1-.5 8.500z"/>',
+    export:'<path d="M12 15V4M8 8l4-4 4 4M5 14v6h14v-6"/>',
+    undo:'<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>',
+    redo:'<path d="M16 5l4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h3"/>',
+    tools:'<path d="M4 20l9-9M14.5 3.500a5 5 0 0 0-1.5 6.500l1 1a5 5 0 0 0 6.5-1.500l-3-.5-1.5-1.500z"/><path d="M4 4l6 6M15 15l5 5"/>',
+    arrange:'<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>',
+    fit:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    align:'<path d="M4 3v18"/><rect x="7" y="5" width="8" height="5"/><rect x="7" y="14" width="13" height="5"/>',
+    more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    page:'<path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.500h7"/>',
+    reorder:'<path d="M8 4v16M5 7l3-3 3 3M16 20V4M13 17l3 3 3-3"/>',
+    edit:'<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
+    options:'<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
+    eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    settings:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    colour:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    rotate:'<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 3v5h-5"/>',
+    lines:'<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14M3 12h18"/>',
+    dims:'<path d="M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+    match:'<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
+    brand:'<path d="M3 12V4h8l10 10-8 7z"/><circle cx="8" cy="9" r="1.4"/>',
+    duplicate:'<rect x="8" y="8" width="12" height="12"/><path d="M16 8V4H4v12h4"/>',
+    trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    court:'<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.5"/>',
+    site:'<path d="M4 6l7-3 9 4v11l-9 3-7-4z"/>',
+    link:'<path d="M10 14l4-4M9 7l2-2a4 4 0 0 1 6 6l-2 2M15 17l-2 2a4 4 0 0 1-6-6l2-2"/>',
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>',
+    ruler:'<path d="M3 16L16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/>',
+    image:'<rect x="3" y="4" width="18" height="16"/><path d="M3 17l5-5 4 4 4-5 5 6"/>',
+    hand:'<path d="M7 12V6a1.5 1.5 0 0 1 3 0v5V4a1.5 1.5 0 0 1 3 0v7V5a1.5 1.5 0 0 1 3 0v8-4a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-3-5a1.5 1.5 0 0 1 3-1z"/>'
+  };
+  const svg=name=>'<svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
+
+  // Ganti emoji di depan label dengan ikon; teks dan elemen lain kekal.
+  function icon(target,name,label){
+    const el=typeof target==="string"?byId(target):target;
+    if(!el || el.dataset.bcIcon) return;
+    el.dataset.bcIcon=name;
+    const text=[...el.childNodes].find(n=>n.nodeType===3 && n.textContent.trim());
+    if(text) text.textContent=label||text.textContent.replace(/^[^\p{L}\p{N}]+/u,"").replace(/\s*▾\s*$/,"");
+    el.insertAdjacentHTML("afterbegin",svg(name));
+    el.classList.add("bc-has-ico");
+  }
+  function quickIcon(id,name){
+    const holder=byId(id)?.querySelector(".mobile-tool-icon,.tool-icon");
+    if(holder) holder.innerHTML=svg(name);
+  }
+  function renameText(root,from,to){
+    if(!root) return;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+      const node=walker.currentNode;
+      if(node.textContent.trim()===from){node.textContent=node.textContent.replace(from,to);return;}
+    }
+  }
+
+  function applyIcons(){
+    [["saveProject","save"],["loadProject","open"],["undoAction","undo"],["redoAction","redo"],["toolsMenuButton","tools"],
+     ["fitAll","arrange"],["fitSiteView","fit"],["addBlankProjectPage","page"],["reorderProjectPages","reorder","Reorder Pages"],
+     ["renameSelectedBlankPage","edit"],["bcGenerateStdOptions","options"],["previewPdf","eye"],
+     ["driveCloudConnect","link"],["driveCloudSelectRoot","open"],["driveCloudSave","cloud"],["driveCloudOpen","open"],
+     ["bcBulkBrandButton","brand"],["shapeDuplicate","duplicate"],["lineDuplicate","duplicate"],
+     ["textDuplicate","duplicate"],["imageDuplicate","duplicate"],["textEdit","edit"]
+    ].forEach(item=>icon(...item));
+    icon(document.querySelector("#driveCloudMenu>summary"),"cloud");
+    const exportLabel=document.querySelector("#topExportMenu>summary>span");
+    if(exportLabel) icon(exportLabel,"export");
+    icon(document.querySelector("#topExportMenu .compact-details>summary"),"settings");
+    [["mobileColourButton","colour"],["mobileRotateButton","rotate"],["mobileBoundaryButton","lines"],["bcHbQuickDimensions","dims"],
+     ["mobileMatchButton","match"],["mobileBrandButton","brand"],["mobileDuplicateButton","duplicate"],["mobileDeleteButton","trash"],
+     ["measureTool","ruler"],["imageTool","image"],["touchPanTool","hand"]
+    ].forEach(item=>quickIcon(...item));
+  }
+
+  // Nama tindakan dalam English, label dan penerangan dalam BM.
+  function applyWording(){
+    const pdf=document.querySelector("#topExportMenu .compact-details-body");
+    [["Include Table of Contents","Masukkan senarai kandungan"],
+     ["Automatic group, option and page numbers after the cover.","Nombor Group, Option dan halaman dijana automatik selepas cover."],
+     ["Court Dimension Reference","Rujukan ukuran court"],
+     ["Include reference pages in PDF","Masukkan halaman rujukan dalam PDF"],
+     ["Maximum courts per page","Maksimum court setiap halaman"],
+     ["Dimension mode","Mod ukuran"],
+     ["Futsal dimension size","Saiz ukuran futsal"],
+     ["Hide Spec & Colour Description","Sorok spesifikasi dan keterangan warna"]
+    ].forEach(([from,to])=>renameText(pdf,from,to));
+    renameText(byId("mainSidebar"),"Panels","Panel");
+    renameText(byId("panelSite"),"Size Mode","Mod saiz");
+    ["shapeDelete","lineDelete","textDelete"].forEach(id=>renameText(byId(id),"Padam","Delete"));
+    renameText(byId("manageSalesBtn"),"⚙ Urus","Manage");
+    renameText(byId("resetProject"),"Reset Projek","Reset Project");
+    const view=byId("panelView");
+    if(view){
+      view.querySelectorAll("span:not([id])").forEach(span=>{
+        if(!span.children.length) span.textContent=span.textContent.replace(/^View (?=[^/])/,"Papar ");
+      });
+    }
+  }
+
+  function buildProjectInfoPanel(){
+    const info=document.querySelector("#projectBar .project-under-info");
+    const site=byId("panelSite");
+    if(!info || !site) return null;
+    const panel=document.createElement("div");
+    panel.id="bcProjectInfoPanel";
+    panel.className="section sidebar-panel";
+    panel.innerHTML='<h2 class="sidebar-panel-heading" role="button" tabindex="0" aria-controls="bcProjectInfoBody">'+
+      'Maklumat Projek<span class="sidebar-panel-chevron" aria-hidden="true">⌄</span></h2>'+
+      '<div class="sidebar-panel-body" id="bcProjectInfoBody"></div>';
+    panel.lastElementChild.appendChild(info);
+    site.before(panel);
+
+    const heading=panel.firstElementChild;
+    const setOpen=open=>{
+      panel.classList.toggle("is-collapsed",!open);
+      panel.classList.toggle("is-open",open);
+      heading.setAttribute("aria-expanded",String(open));
+    };
+    const toggle=()=>{
+      const open=panel.classList.contains("is-collapsed");
+      if(open){
+        // Tutup panel lain melalui kawalan asalnya supaya keadaannya kekal selaras.
+        document.querySelectorAll("#mainSidebar .sidebar-panel.is-open>.sidebar-panel-heading").forEach(h=>{if(h!==heading)h.click();});
+      }
+      setOpen(open);
+    };
+    heading.addEventListener("click",toggle);
+    heading.addEventListener("keydown",event=>{
+      if(event.key==="Enter"||event.key===" "){event.preventDefault();toggle();}
+    });
+    document.querySelectorAll("#mainSidebar .sidebar-panel").forEach(other=>{
+      if(other===panel) return;
+      new MutationObserver(()=>{if(other.classList.contains("is-open"))setOpen(false);})
+        .observe(other,{attributes:true,attributeFilter:["class"]});
+    });
+    setOpen(!document.querySelector("#mainSidebar .sidebar-panel.is-open"));
+    return {panel,setOpen};
+  }
+
+  function buildOptionMenu(){
+    const menu=document.querySelector("#projectBar .option-extra-actions");
+    if(!menu) return;
+    const button=document.createElement("button");
+    button.id="bcOptionMore";
+    button.type="button";
+    button.className="project-mini-action";
+    button.title="Blank Page, Reorder Pages dan 3 Standard Options";
+    button.setAttribute("aria-label","Menu halaman");
+    button.setAttribute("aria-expanded","false");
+    button.innerHTML=svg("more");
+    menu.before(button);
+    const setOpen=open=>{
+      menu.classList.toggle("bc-open",open);
+      button.setAttribute("aria-expanded",String(open));
+      syncBody();
+    };
+    button.addEventListener("click",()=>{applyIcons();setOpen(!menu.classList.contains("bc-open"));});
+    menu.addEventListener("click",event=>{
+      const picked=event.target.closest("button");
+      if(picked && picked.parentElement===menu && picked.id!=="reorderProjectPages") setOpen(false);
+    });
+    document.addEventListener("pointerdown",event=>{
+      if(!menu.contains(event.target) && !button.contains(event.target)) setOpen(false);
+    });
+    document.addEventListener("keydown",event=>{if(event.key==="Escape")setOpen(false);});
+  }
+
+  function buildAlignToggle(){
+    const align=byId("courtAlignToolbar"),toolbar=align?.closest(".toolbar");
+    if(!toolbar) return;
+    const button=document.createElement("button");
+    button.id="bcAlignToggle";
+    button.type="button";
+    button.className="secondary";
+    button.textContent="Align";
+    button.title="Tunjuk kawalan align untuk court dipilih";
+    button.setAttribute("aria-pressed","false");
+    icon(button,"align");
+    align.before(button);
+    button.addEventListener("click",()=>{
+      const open=toolbar.classList.toggle("bc-align-open");
+      button.setAttribute("aria-pressed",String(open));
+    });
+  }
+
+  let toastTimer=0;
+  function toast(message){
+    let box=byId("bcTidyToast");
+    if(!box){
+      box=document.createElement("div");box.id="bcTidyToast";box.setAttribute("role","status");document.body.appendChild(box);
+    }
+    box.textContent=message;box.hidden=false;
+    clearTimeout(toastTimer);toastTimer=setTimeout(()=>{box.hidden=true;},2600);
+  }
+
+  let infoPanel=null;
+  function setPanelSheet(open){
+    document.body.classList.toggle("bc-panel-open",open);
+    syncBody();
+  }
+  function buildMobileNav(){
+    const nav=document.createElement("nav");
+    nav.id="bcMobileNav";
+    nav.setAttribute("aria-label","Menu utama Designer");
+    nav.innerHTML=[["court","Court"],["site","Site"],["colour","Warna"],["tools","Tools"],["export","Export"]]
+      .map(([key,label])=>'<button type="button" data-go="'+key+'">'+svg(key)+'<span>'+label+'</span></button>').join("");
+    document.body.appendChild(nav);
+
+    const close=document.createElement("button");
+    close.id="bcSheetClose";close.type="button";close.textContent="×";close.setAttribute("aria-label","Tutup panel");
+    close.addEventListener("click",()=>setPanelSheet(false));
+    document.querySelector("#mainSidebar .sidebar-topbar")?.appendChild(close);
+
+    // Menu asal tertutup pada pointerdown di luar, jadi simpan keadaan sebelum itu.
+    let was={};
+    nav.addEventListener("pointerdown",()=>{was={tools:!byId("toolsDropdown")?.hidden,export:!!byId("topExportMenu")?.open};},true);
+    nav.addEventListener("click",event=>{
+      const go=event.target.closest("button")?.dataset.go;
+      if(!go) return;
+      const target={court:"panelAddCourt",site:"panelSite"}[go];
+      const samePanel=target && document.body.classList.contains("bc-panel-open") && byId(target)?.classList.contains("is-open");
+      const colourOpen=byId("mobileColourSheet")?.classList.contains("open");
+      const before=was;was={};
+      setPanelSheet(false);
+      if(typeof closeMobileColourSheet==="function") closeMobileColourSheet();
+      if(byId("driveCloudMenu")) byId("driveCloudMenu").open=false;
+      const tools=byId("toolsDropdown"),exportMenu=byId("topExportMenu");
+      if(tools) tools.hidden=true;
+      if(exportMenu) exportMenu.open=false;
+
+      if(target && !samePanel){
+        setPanelSheet(true);
+        window.openBinaSidebarPanel?.(target,{scroll:false});
+        const side=byId("mainSidebar");
+        side.scrollTop=Math.max(0,byId(target).offsetTop-56);
+      }else if(go==="colour" && !colourOpen){
+        const court=typeof selected==="function"?selected():null;
+        if(court && !court.hidden) openMobileColourSheet();
+        else toast("Tekan satu court pada lukisan dahulu.");
+      }else if(go==="tools" && tools && !before.tools){
+        tools.hidden=false;
+      }else if(go==="export" && exportMenu && !before.export){
+        exportMenu.open=true;
+      }
+      syncBody();
+    });
+    // Sentuh lukisan untuk tutup helaian dan terus bekerja.
+    byId("stageWrap")?.addEventListener("pointerdown",()=>{if(phone.matches)setPanelSheet(false);},true);
+    byId("addCourt")?.addEventListener("click",()=>{if(phone.matches)setPanelSheet(false);});
+  }
+
+  function syncBody(){
+    const body=document.body.classList;
+    const colour=!!byId("mobileColourSheet")?.classList.contains("open");
+    const tools=!!byId("toolsDropdown") && !byId("toolsDropdown").hidden;
+    const exporting=!!byId("topExportMenu")?.open;
+    const pages=!!document.querySelector("#projectBar .option-extra-actions.bc-open");
+    body.toggle("bc-colour-open",colour);
+    body.toggle("bc-tools-open",tools);
+    body.toggle("bc-menu-open",exporting||pages||!!byId("driveCloudMenu")?.open);
+    const panel=body.contains("bc-panel-open");
+    const on={colour,tools,export:exporting,
+      court:panel && !!byId("panelAddCourt")?.classList.contains("is-open"),
+      site:panel && !!byId("panelSite")?.classList.contains("is-open")};
+    document.querySelectorAll("#bcMobileNav button").forEach(b=>b.classList.toggle("is-on",!!on[b.dataset.go]));
+    measure();
+  }
+
+  // Lukisan mengisi baki skrin; ruang quick editor sentiasa dikhaskan supaya saiz tidak melompat.
+  let measureFrame=0,toolbarBase=0,toolbarWidth=0;
+  function measure(){
+    if(measureFrame) return;
+    measureFrame=requestAnimationFrame(()=>{
+      measureFrame=0;
+      const header=document.querySelector("header"),bar=byId("projectBar"),card=document.querySelector(".canvas-card");
+      const root=document.documentElement;
+      if(!header||!bar||!card||!bar.offsetHeight) return;
+      const navHeight=phone.matches?(byId("bcMobileNav")?.offsetHeight||58):0;
+      const top=header.offsetHeight+bar.offsetHeight;
+      // Guna tinggi toolbar paling rendah pada lebar ini: baris tambahan semasa memilih objek tidak mengecilkan lukisan.
+      const toolbar=document.querySelector(".workspace>.toolbar"),toolbarHeight=toolbar?.offsetHeight||54;
+      if(toolbarWidth!==window.innerWidth){toolbarWidth=window.innerWidth;toolbarBase=toolbarHeight;}
+      toolbarBase=Math.min(toolbarBase,toolbarHeight);
+      // Di telefon, helaian warna mengambil ruang quick editor; kecilkan lukisan supaya court masih nampak penuh.
+      const sheet=byId("mobileColourSheet");
+      const below=phone.matches && sheet?.classList.contains("open") ? sheet.offsetHeight+6 : 64;
+      const used=top+toolbarBase+(phone.matches?8+8+12+below+navHeight:12+10+22+66);
+      root.style.setProperty("--bc-top-h",top+"px");
+      root.style.setProperty("--bc-stage-offset",used+"px");
+      const rect=card.getBoundingClientRect();
+      root.style.setProperty("--bc-canvas-cx",Math.round(rect.left+rect.width/2)+"px");
+      root.style.setProperty("--bc-dock-top",Math.round(Math.max(bar.getBoundingClientRect().bottom+10,rect.top))+"px");
+    });
+  }
+
+  // Di telefon, tajuk projek duduk dalam Maklumat Projek supaya lukisan naik ke atas.
+  function placeProjectTitle(){
+    const field=document.querySelector(".project-title-autocomplete");
+    const main=document.querySelector("#projectBar .project-bar-main"),body=byId("bcProjectInfoBody");
+    if(!field||!main||!body) return;
+    if(phone.matches) body.prepend(field);
+    else main.prepend(field);
+    if(!phone.matches) setPanelSheet(false);
+    measure();
+  }
+
+  function init(){
+    if(byId("bcMobileNav")) return;
+    infoPanel=buildProjectInfoPanel();
+    buildOptionMenu();
+    buildAlignToggle();
+    buildMobileNav();
+    applyWording();
+    applyIcons();
+    placeProjectTitle();
+    phone.addEventListener("change",placeProjectTitle);
+
+    const watch=new MutationObserver(syncBody);
+    [["mobileColourSheet","class"],["toolsDropdown","hidden"],["topExportMenu","open"],["driveCloudMenu","open"],
+     ["panelAddCourt","class"],["panelSite","class"]].forEach(([id,attribute])=>{
+      const el=byId(id);
+      if(el) watch.observe(el,{attributes:true,attributeFilter:[attribute]});
+    });
+    // Panel warna di kanan ialah grid, jadi roda tetikus patut skrol ke bawah.
+    byId("mobileColourSheet")?.addEventListener("wheel",event=>{
+      if(window.innerWidth>1100) event.stopPropagation();
+    },true);
+    window.addEventListener("resize",measure);
+    window.addEventListener("scroll",measure,{passive:true});
+    if(typeof ResizeObserver!=="undefined"){
+      const sizes=new ResizeObserver(measure);
+      [document.querySelector("header"),byId("projectBar"),document.querySelector(".workspace>.toolbar"),byId("mainSidebar")]
+        .forEach(el=>el&&sizes.observe(el));
+    }
+    syncBody();
+    // Drive dan 3 Standard Options disuntik oleh skrip lain; kemaskan ikonnya selepas ia siap.
+    [400,1500,4000].forEach(delay=>setTimeout(applyIcons,delay));
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>setTimeout(init,0),{once:true});
+  else init();
+})();
+</script>
