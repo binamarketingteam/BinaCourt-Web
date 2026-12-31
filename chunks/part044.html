@@ -1,0 +1,176 @@
+
+<style id="bcPdfSettingsStyle">
+/* Tetapan PDF: panel berasingan daripada menu Export. Input asal (id, event, simpanan) dipindahkan, bukan diganti. */
+.top-export-menu .compact-details{display:none}
+#bcOpenPdfSettings{width:100%;margin-top:8px;height:40px;gap:7px}
+#bcPdfSettings{width:min(560px,calc(100vw - 32px));max-height:min(760px,calc(100vh - 48px));padding:0;border:1px solid var(--bc-line);
+  border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 24px 70px rgba(15,23,42,.32);overflow:hidden}
+#bcPdfSettings[open]{display:flex;flex-direction:column}
+#bcPdfSettings::backdrop{background:rgba(15,23,42,.45)}
+#bcPdfSettings .bc-pdf-head,#bcPdfSettings .bc-pdf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;flex:0 0 auto}
+#bcPdfSettings .bc-pdf-head{border-bottom:1px solid var(--bc-line)}
+#bcPdfSettings .bc-pdf-head h2{margin:0;font-size:16px}
+#bcPdfSettings .bc-pdf-head button{width:36px;height:36px;padding:0;border-radius:50%;font-size:18px}
+#bcPdfSettings .bc-pdf-foot{justify-content:flex-end;border-top:1px solid var(--bc-line)}
+#bcPdfSettings .bc-pdf-foot button{width:auto;min-width:112px;height:40px;font-size:13px}
+#bcPdfSettings .bc-pdf-body{overflow:auto;padding:4px 18px 14px;min-height:0;flex:1 1 auto}
+#bcPdfSettings fieldset{min-width:0;margin:0;padding:12px 0;border:0;border-bottom:1px solid #e8edf3}
+#bcPdfSettings fieldset:last-child{border-bottom:0}
+#bcPdfSettings legend{float:left;width:100%;padding:0;margin:0 0 4px;font-size:13px;font-weight:800;color:var(--accent)}
+#bcPdfSettings legend+*{clear:both}
+#bcPdfSettings .bc-pdf-row{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;column-gap:8px;min-height:44px}
+#bcPdfSettings .bc-pdf-row[hidden],#bcPdfSettings [hidden]{display:none}
+#bcPdfSettings .bc-pdf-row>label{margin:0;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+#bcPdfSettings .bc-pdf-check>label{display:flex;align-items:center;gap:10px;min-height:44px}
+#bcPdfSettings .bc-pdf-row input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+#bcPdfSettings .bc-pdf-select{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 28px}
+#bcPdfSettings .bc-pdf-select select{width:100%;height:38px;padding:6px 10px;font-size:13px}
+#bcPdfSettings .bc-pdf-help-btn{grid-column:-2;width:26px;height:26px;padding:0;border-radius:50%;border-color:var(--bc-line);background:#fff;color:#667085;font-size:12px}
+#bcPdfSettings .bc-pdf-help-btn[aria-expanded="true"]{background:var(--bc-soft);border-color:var(--accent);color:var(--accent)}
+#bcPdfSettings .bc-pdf-help{grid-column:1/-1;margin:0 0 8px;padding:9px 11px;border-radius:8px;background:#f5f8fc;color:#475467;font-size:12px;line-height:1.5}
+#bcPdfSettings .bc-pdf-help .hint{margin:4px 0 0!important;font-size:12px;color:inherit}
+#bcPdfSettings .bc-pdf-note{margin:0 0 6px;padding:8px 11px;border-radius:8px;background:#fff7e6;color:#7a4b00;font-size:12px;font-weight:600}
+@media(max-width:900px){
+  #bcPdfSettings{width:100vw;max-width:100vw;max-height:88vh;margin:auto 0 0;border:0;border-radius:18px 18px 0 0}
+  #bcPdfSettings .bc-pdf-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  #bcPdfSettings .bc-pdf-foot button{flex:1}
+  #bcPdfSettings .bc-pdf-help-btn{width:28px;height:28px}
+}
+@media(max-width:560px){
+  #bcPdfSettings .bc-pdf-select{grid-template-columns:minmax(0,1fr) 28px;padding:6px 0}
+  #bcPdfSettings .bc-pdf-select select{grid-column:1/-1;grid-row:2;margin-top:4px}
+  #bcPdfSettings .bc-pdf-select .bc-pdf-help{margin-top:8px}
+}
+</style>
+<script>
+(function setupPdfSettingsPanel(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  let dialog=null;
+
+  // Teks pilihan sahaja ditukar; value kekal supaya projek lama dan kod PDF tidak terjejas.
+  function optionText(select,texts){
+    [...(select?.options||[])].forEach(option=>{if(texts[option.value])option.textContent=texts[option.value];});
+  }
+  function addHelp(row,help){
+    if(!help) return;
+    const button=document.createElement("button"),text=document.createElement("div");
+    text.className="bc-pdf-help";text.hidden=true;text.id="bcPdfHelp_"+row.dataset.for;
+    if(typeof help==="string") text.textContent=help; else text.append(...help);
+    button.type="button";button.className="bc-pdf-help-btn";button.textContent="?";
+    button.setAttribute("aria-label","Penerangan");button.setAttribute("aria-expanded","false");button.setAttribute("aria-controls",text.id);
+    button.addEventListener("click",()=>{text.hidden=!text.hidden;button.setAttribute("aria-expanded",String(!text.hidden));});
+    row.append(button,text);
+  }
+  function makeRow(input,label,help){
+    const row=document.createElement("div"),tag=document.createElement("label");
+    const check=input.type==="checkbox";
+    row.className="bc-pdf-row "+(check?"bc-pdf-check":"bc-pdf-select");
+    row.dataset.for=input.id||"aquapro";
+    if(check){input.removeAttribute("style");tag.append(input,document.createTextNode(label));row.append(tag);}
+    else{tag.htmlFor=input.id;tag.textContent=label;row.append(tag,input);}
+    addHelp(row,help);
+    return row;
+  }
+  function group(title,...rows){
+    const set=document.createElement("fieldset"),legend=document.createElement("legend");
+    legend.textContent=title;set.append(legend,...rows.filter(Boolean));
+    return set;
+  }
+
+  function hasFutsal(){
+    const futsal=court=>/^futsal/.test(String(court?.type||""));
+    return (state.courts||[]).some(futsal) ||
+      (state.optionGroups||[]).some(g=>(g.optionPages||[]).some(page=>(page?.courts||[]).some(futsal)));
+  }
+  // Pilihan Futsal disuntik oleh Court Dimension selepas halaman siap, jadi ambil semasa panel dibuka.
+  function adoptFutsal(){
+    const select=byId("bcFutsalPdfSize");
+    if(!select || select.closest(".bc-pdf-row")?.dataset.for==="bcFutsalPdfSize") return;
+    const old=select.parentElement;
+    optionText(select,{project:"Saiz sebenar projek",range:"Julat standard (min / maks)"});
+    byId("bcPdfRefOptions").append(makeRow(select,"Saiz Futsal","Ukuran luar Futsal pada halaman rujukan: saiz court projek, atau julat standard 25–42 m × 16–25 m. Disimpan pada browser ini."));
+    old.remove();
+  }
+  function refresh(){
+    if(!dialog) return;
+    const hidden=byId("hidePdfSpecsAndColours").checked,include=byId("includeCourtReference");
+    include.disabled=hidden;
+    byId("bcPdfRefNote").hidden=!hidden;
+    byId("bcPdfRefOptions").hidden=hidden||!include.checked;
+    const futsal=dialog.querySelector('[data-for="bcFutsalPdfSize"]');
+    if(futsal) futsal.hidden=!hasFutsal();
+  }
+  function open(){
+    adoptFutsal();refresh();
+    byId("topExportMenu").open=false;
+    if(!dialog.open) dialog.showModal();
+    dialog.querySelector(".bc-pdf-body").scrollTop=0;
+  }
+
+  function init(){
+    const menu=document.querySelector("#topExportMenu .top-export-menu"),old=menu?.querySelector(".compact-details");
+    const need=["pdfPageOrder","pdfPageOrderHint","includePdfContents","includeCourtReference","courtReferenceLimit","courtReferenceMode","hidePdfSpecsAndColours"];
+    if(!old || byId("bcPdfSettings") || need.some(id=>!byId(id)) || typeof HTMLDialogElement==="undefined"){
+      // Tanpa sokongan dialog, kekalkan tetapan asal dalam menu.
+      if(old && !byId("bcPdfSettings")) old.style.display="block";
+      return;
+    }
+    optionText(byId("pdfPageOrder"),{option_first:"Ikut Option dahulu",group_first:"Ikut Group dahulu"});
+    optionText(byId("courtReferenceLimit"),{1:"1 court",2:"2 court",3:"3 court",4:"4 court (susun automatik)"});
+    optionText(byId("courtReferenceMode"),{overall:"Keseluruhan sahaja",detailed:"Terperinci"});
+
+    dialog=document.createElement("dialog");
+    dialog.id="bcPdfSettings";
+    dialog.setAttribute("aria-labelledby","bcPdfSettingsTitle");
+    dialog.innerHTML='<div class="bc-pdf-head"><h2 id="bcPdfSettingsTitle">Tetapan PDF</h2><button type="button" class="secondary" data-close aria-label="Tutup">×</button></div>'+
+      '<div class="bc-pdf-body"></div>'+
+      '<div class="bc-pdf-foot"><button type="button" class="secondary" id="bcPdfSettingsPreview">Preview PDF</button><button type="button" class="primary" data-close>Selesai</button></div>';
+    const note=document.createElement("div");
+    note.id="bcPdfRefNote";note.className="bc-pdf-note";
+    note.textContent="Halaman rujukan tidak dimasukkan kerana spesifikasi sedang disorok di bawah.";
+    const refs=document.createElement("div");
+    refs.id="bcPdfRefOptions";
+    refs.append(
+      makeRow(byId("courtReferenceLimit"),"Maksimum court setiap halaman"),
+      makeRow(byId("courtReferenceMode"),"Ukuran ditunjukkan","Terperinci menunjukkan ukuran garisan dalaman ikut dokumen Bina Paint. Keseluruhan menunjukkan panjang dan lebar court sahaja."));
+    const aqua=document.querySelector(".bc-aquapro-export .bc-aquapro-toggle");
+    const orderHelp=document.createElement("span");
+    orderHelp.textContent="Menentukan urutan halaman lukisan dalam PDF.";
+    dialog.querySelector(".bc-pdf-body").append(
+      group("Halaman",
+        makeRow(byId("pdfPageOrder"),"Susunan halaman",[orderHelp,byId("pdfPageOrderHint")]),
+        makeRow(byId("includePdfContents"),"Masukkan senarai kandungan","Senarai Group, Option dan nombor halaman, selepas cover.")),
+      group("Rujukan ukuran",
+        makeRow(byId("includeCourtReference"),"Masukkan halaman rujukan ukuran","Halaman A3 di hujung PDF. Setiap jenis court dalam projek ditunjukkan sekali."),note,refs),
+      group("Paparan",
+        makeRow(byId("hidePdfSpecsAndColours"),"Sorok spesifikasi dan keterangan warna","Membuang halaman rujukan ukuran dan panel keterangan warna daripada PDF. Lukisan dan data projek tidak berubah. Disimpan pada browser ini."),
+        aqua&&makeRow(aqua,"Tambah AquaPro Waterproofing (Option ini)","Logo AquaPro muncul di sebelah logo sistem court dalam keterangan warna. Tetapan ini berasingan bagi setiap Option.")));
+    document.body.append(dialog);
+    old.remove();
+
+    const button=document.createElement("button");
+    button.id="bcOpenPdfSettings";button.type="button";button.className="secondary bc-has-ico";
+    button.innerHTML='<svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Tetapan PDF';
+    button.addEventListener("click",open);
+    menu.querySelector(".export-grid").after(button);
+
+    dialog.addEventListener("change",refresh);
+    dialog.addEventListener("click",event=>{
+      // Klik pada latar (di luar kotak) atau butang tutup.
+      if(event.target===dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    byId("bcPdfSettingsPreview").addEventListener("click",()=>{dialog.close();byId("previewPdf").click();});
+
+    if(typeof closeTransientUiForAndroidBack==="function"){
+      const original=closeTransientUiForAndroidBack;
+      closeTransientUiForAndroidBack=function(){
+        if(dialog.open){dialog.close();return true;}
+        return original.apply(this,arguments);
+      };
+    }
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>setTimeout(init,0),{once:true});
+  else init();
+})();
+</script>

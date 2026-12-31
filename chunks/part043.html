@@ -313,7 +313,6 @@ body.bc-colour-open .mobile-edit-toolbar #mobileColourButton{background:var(--bc
     icon(document.querySelector("#driveCloudMenu>summary"),"cloud");
     const exportLabel=document.querySelector("#topExportMenu>summary>span");
     if(exportLabel) icon(exportLabel,"export");
-    icon(document.querySelector("#topExportMenu .compact-details>summary"),"settings");
     [["mobileColourButton","colour"],["mobileRotateButton","rotate"],["mobileBoundaryButton","lines"],["bcHbQuickDimensions","dims"],
      ["mobileMatchButton","match"],["mobileBrandButton","brand"],["mobileDuplicateButton","duplicate"],["mobileDeleteButton","trash"],
      ["measureTool","ruler"],["imageTool","image"],["touchPanTool","hand"]
@@ -322,16 +321,6 @@ body.bc-colour-open .mobile-edit-toolbar #mobileColourButton{background:var(--bc
 
   // Nama tindakan dalam English, label dan penerangan dalam BM.
   function applyWording(){
-    const pdf=document.querySelector("#topExportMenu .compact-details-body");
-    [["Include Table of Contents","Masukkan senarai kandungan"],
-     ["Automatic group, option and page numbers after the cover.","Nombor Group, Option dan halaman dijana automatik selepas cover."],
-     ["Court Dimension Reference","Rujukan ukuran court"],
-     ["Include reference pages in PDF","Masukkan halaman rujukan dalam PDF"],
-     ["Maximum courts per page","Maksimum court setiap halaman"],
-     ["Dimension mode","Mod ukuran"],
-     ["Futsal dimension size","Saiz ukuran futsal"],
-     ["Hide Spec & Colour Description","Sorok spesifikasi dan keterangan warna"]
-    ].forEach(([from,to])=>renameText(pdf,from,to));
     renameText(byId("mainSidebar"),"Panels","Panel");
     renameText(byId("panelSite"),"Size Mode","Mod saiz");
     ["shapeDelete","lineDelete","textDelete"].forEach(id=>renameText(byId(id),"Padam","Delete"));
