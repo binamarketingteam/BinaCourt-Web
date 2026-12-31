@@ -1,0 +1,298 @@
+
+<style id="bcExportMenuStyle">
+/* Menu Export: View PDF, Export PDF (Vector), Export JPEG. */
+.top-export-menu .export-grid{grid-template-columns:1fr}
+.top-export-menu .export-grid button[hidden]{display:none!important}
+#bcJpegExport{width:min(420px,calc(100vw - 32px));padding:0;border:1px solid var(--bc-line);border-radius:16px;
+  background:#fff;color:var(--ink);box-shadow:0 24px 70px rgba(15,23,42,.32);overflow:hidden}
+#bcJpegExport::backdrop{background:rgba(15,23,42,.45)}
+#bcJpegExport h2{margin:0;padding:14px 18px;font-size:16px;border-bottom:1px solid var(--bc-line)}
+#bcJpegExport .bc-jpeg-body{padding:8px 18px 14px}
+#bcJpegExport .bc-jpeg-choice{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+#bcJpegExport .bc-jpeg-choice input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+#bcJpegExport #bcJpegRange{width:100%;height:40px;margin:0;padding:6px 10px;font-size:16px}
+#bcJpegExport #bcJpegList{max-height:min(220px,34vh);overflow:auto;margin:8px 0;padding:2px 10px;border:1px solid var(--bc-line);border-radius:8px}
+#bcJpegExport #bcJpegList .bc-jpeg-choice{min-height:38px;font-weight:500}
+#bcJpegExport #bcJpegError{margin:6px 0 0;color:#b42318;font-size:12px;font-weight:600}
+#bcJpegExport [hidden]{display:none!important}
+#bcJpegExport .bc-jpeg-note{margin:0;color:#667085;font-size:12px;line-height:1.5}
+#bcJpegExport .bc-jpeg-foot{display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--bc-line)}
+#bcJpegExport .bc-jpeg-foot button{width:auto;min-width:112px;height:40px;margin:0;font-size:13px}
+@media(max-width:900px){
+  #bcJpegExport{width:100vw;max-width:100vw;margin:auto 0 0;border:0;border-radius:18px 18px 0 0}
+  #bcJpegExport .bc-jpeg-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  #bcJpegExport .bc-jpeg-foot button{flex:1}
+}
+</style>
+<script>
+(function setupExportMenu(){
+  "use strict";
+  const byId=id=>document.getElementById(id);
+  const QUALITY=.92;
+  let dialog=null,busy=false,pageCount=0,currentPage=1;
+
+  // Halaman JPEG sama dengan halaman PDF: susunan, nombor dan Tetapan PDF yang sama.
+  function planPages(){
+    if(state.siteShapeMode==="custom") commitCurrentSiteAreasDirectlyToOptionStore();
+    saveCurrentGroupToStore();
+    ensureOptionGroups();
+    const groups=cloneData(state.optionGroups);
+    const drawings=buildPdfPageSequence(groups,state.pdfPageOrder);
+    const limit=Math.min(4,Math.max(1,Math.floor(Number(state.courtReferenceLimit)||4)));
+    const refCount=pdfHideSpecsAndColourDescription() || state.courtReferenceEnabled===false
+      ? 0 : referencePageBatches(collectCourtReferenceLayouts(groups),limit).length;
+    const contentsCount=binaPdfContentsPlan(drawings,refCount,state.includePdfContents!==false).length;
+    const numbered=(count,index)=>count>1?" "+(index+1):"";
+    const pages=[{kind:"cover",label:"Cover"}];
+    for(let i=0;i<contentsCount;i++) pages.push({kind:"contents",index:i,label:"Contents"+numbered(contentsCount,i)});
+    drawings.forEach(info=>pages.push({kind:"drawing",info,
+      label:info.isBlank?(info.optionData?.blankPageName||"Blank Page "+info.displayNumber):info.groupName+" - Option "+info.displayNumber}));
+    for(let i=0;i<refCount;i++) pages.push({kind:"reference",index:i,label:"Court Dimension Reference"+numbered(refCount,i)});
+    return {groups,drawings,refCount,pages};
+  }
+
+  async function drawPage(plan,page,cache){
+    if(page.kind==="cover") return buildCoverCanvas();
+    if(page.kind==="contents"){
+      cache.contents=cache.contents||await buildBinaPdfContents(plan.drawings,plan.refCount);
+      return cache.contents[page.index];
+    }
+    if(page.kind==="reference"){
+      cache.refs=cache.refs||await buildCourtReferencePages(plan.groups);
+      return cache.refs[page.index];
+    }
+    const info=page.info;
+    state.projectGroup=info.groupIndex;
+    state.projectOption=info.optionNumber;
+    applyOptionData(info.optionData);
+    render({preserveStagePosition:false});
+    const base=await svgToCanvas(2800);
+    return info.isBlank?buildBlankPageCanvas(base):buildDrawingExportCanvas(base,info.groupName,info.displayNumber);
+  }
+
+  // Kembali ke Option yang sedang diedit walaupun export gagal.
+  async function makeJpegs(plan,numbers,onProgress){
+    const original={projectGroup:state.projectGroup,projectOption:state.projectOption,
+      optionData:captureCurrentOptionData(),selectedId:state.selectedId};
+    const files=[],cache={},total=plan.pages.length;
+    try{
+      for(const number of numbers){
+        onProgress(files.length+1,numbers.length);
+        const page=plan.pages[number-1];
+        const canvas=await drawPage(plan,page,cache);
+        if(page.kind!=="cover") stampBinaPageNumber(canvas,number,total);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",QUALITY));
+        if(!blob) throw new Error("Imej halaman "+number+" tidak dapat dihasilkan.");
+        files.push({name:fileName(number,total,page.label),blob});
+      }
+    }finally{
+      state.projectGroup=original.projectGroup;
+      state.projectOption=original.projectOption;
+      applyOptionData(original.optionData);
+      state.selectedId=original.selectedId;
+      syncProjectInputs();
+      render({preserveStagePosition:false});
+    }
+    return files;
+  }
+
+  function fileName(number,total,label){
+    const page=String(number).padStart(Math.max(2,String(total).length),"0");
+    const clean=String(label).replace(/[<>:"/\\|?*\x00-\x1F]+/g," ").replace(/\s+/g," ").trim().slice(0,80);
+    return `${safeExportBaseName()} - ${page} ${clean}.jpg`;
+  }
+
+  // ZIP tanpa mampatan; JPEG memang sudah dimampatkan.
+  const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++) n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0;});
+  function crc32(bytes){
+    let crc=0xFFFFFFFF;
+    for(let i=0;i<bytes.length;i++) crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);
+    return (crc^0xFFFFFFFF)>>>0;
+  }
+  async function makeZip(files){
+    const parts=[],directory=[],now=new Date();
+    const time=now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1;
+    const date=(now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate();
+    const record=(size,values)=>{
+      const view=new DataView(new ArrayBuffer(size));
+      let at=0;
+      values.forEach(([bytes,value])=>{bytes===4?view.setUint32(at,value,true):view.setUint16(at,value,true);at+=bytes;});
+      return new Uint8Array(view.buffer);
+    };
+    let offset=0,directorySize=0;
+    for(const file of files){
+      const bytes=new Uint8Array(await file.blob.arrayBuffer()),name=new TextEncoder().encode(file.name);
+      // Bit 0x0800: nama fail UTF-8.
+      const shared=[[2,20],[2,0x0800],[2,0],[2,time],[2,date],[4,crc32(bytes)],[4,bytes.length],[4,bytes.length],[2,name.length],[2,0]];
+      parts.push(record(30,[[4,0x04034b50],...shared]),name,bytes);
+      directory.push(record(46,[[4,0x02014b50],[2,20],...shared,[2,0],[2,0],[2,0],[4,0],[4,offset]]),name);
+      offset+=30+name.length+bytes.length;
+      directorySize+=46+name.length;
+    }
+    const end=record(22,[[4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,directorySize],[4,offset],[2,0]]);
+    return new Blob([...parts,...directory,end],{type:"application/zip"});
+  }
+
+  function setBusy(value,text){
+    busy=value;
+    dialog.querySelectorAll("button,input,select").forEach(el=>{el.disabled=value;});
+    byId("bcJpegStart").textContent=text||"Export JPEG";
+    if(!value) refresh();
+  }
+  function mode(){return dialog.querySelector('[name="bcJpegMode"]:checked').value;}
+  const pageBoxes=()=>[...byId("bcJpegList").querySelectorAll("input")];
+
+  // Tulisan julat seperti tetingkap Print: "2-4, 6". Pulangkan nombor page ikut susunan, atau mesej ralat.
+  function parseRange(text){
+    const parts=text.replace(/[\u2010-\u2015\u2212]/g,"-").replace(/\s*-\s*/g,"-").split(/[\s,;]+/).filter(Boolean);
+    if(!parts.length) return {error:"Taip nombor page atau tanda page dalam senarai."};
+    const numbers=new Set();
+    for(const part of parts){
+      const match=part.match(/^(\d+)(?:-(\d+))?$/);
+      if(!match) return {error:`"${part}" tidak difahami. Contoh: 2-4, 6`};
+      const a=Number(match[1]),b=Number(match[2]??match[1]),from=Math.min(a,b),to=Math.max(a,b);
+      if(from<1 || to>pageCount) return {error:`Projek ini ada page 1 hingga ${pageCount} sahaja.`};
+      for(let n=from;n<=to;n++) numbers.add(n);
+    }
+    return {numbers:[...numbers].sort((x,y)=>x-y)};
+  }
+  function formatRange(numbers){
+    const parts=[];
+    numbers.forEach((n,i)=>{
+      if(i && numbers[i-1]===n-1) parts[parts.length-1][1]=n;
+      else parts.push([n,n]);
+    });
+    return parts.map(([from,to])=>from===to?from:from+"-"+to).join(", ");
+  }
+  function chosenPages(){
+    if(mode()==="all") return {numbers:Array.from({length:pageCount},(_,index)=>index+1)};
+    if(mode()==="current") return {numbers:[currentPage]};
+    return parseRange(byId("bcJpegRange").value);
+  }
+  function showError(text){
+    byId("bcJpegError").textContent=text||"";
+    byId("bcJpegError").hidden=!text;
+  }
+  function refresh(){
+    byId("bcJpegCustom").hidden=mode()!=="custom";
+    const count=chosenPages().numbers?.length||0;
+    byId("bcJpegStart").textContent=count>1?`Export ${count} JPEG`:"Export JPEG";
+  }
+  function onInput(event){
+    const range=byId("bcJpegRange");
+    if(event.target===range){
+      const numbers=parseRange(range.value).numbers||[];
+      pageBoxes().forEach(box=>{box.checked=numbers.includes(Number(box.value));});
+    }else if(event.target.closest("#bcJpegList")){
+      range.value=formatRange(pageBoxes().filter(box=>box.checked).map(box=>Number(box.value)));
+    }
+    showError("");
+    refresh();
+  }
+
+  function open(){
+    byId("topExportMenu").open=false;
+    if(typeof closeMobileColourSheet==="function") closeMobileColourSheet();
+    const plan=planPages();
+    pageCount=plan.pages.length;
+    currentPage=Math.max(0,plan.pages.findIndex(page=>page.info?.groupIndex===Number(state.projectGroup) && page.info.optionNumber===Number(state.projectOption)))+1;
+    byId("bcJpegAllLabel").textContent=`Semua page (1-${pageCount})`;
+    byId("bcJpegCurrentLabel").textContent=`Page sekarang (${currentPage}. ${plan.pages[currentPage-1].label})`;
+    byId("bcJpegList").replaceChildren(...plan.pages.map((page,index)=>{
+      const label=document.createElement("label"),box=document.createElement("input");
+      label.className="bc-jpeg-choice";
+      box.type="checkbox";box.value=String(index+1);
+      label.append(box,(index+1)+". "+page.label);
+      return label;
+    }));
+    byId("bcJpegRange").value="";
+    dialog.querySelector('[value="current"]').checked=true;
+    showError("");
+    refresh();
+    if(!dialog.open) dialog.showModal();
+  }
+
+  async function start(){
+    if(busy) return;
+    const {numbers,error}=chosenPages();
+    if(error){showError(error);byId("bcJpegRange").focus();return;}
+    setBusy(true,"Menyediakan...");
+    try{
+      const plan=planPages();
+      const files=await makeJpegs(plan,numbers,(done,count)=>{
+        byId("bcJpegStart").textContent=count>1?`Page ${done} / ${count}...`:"Menyediakan...";
+      });
+      if(files.length>1) await downloadBlob(await makeZip(files),`${safeExportBaseName()} - JPEG.zip`);
+      else await downloadBlob(files[0].blob,files[0].name);
+      setBusy(false);
+      dialog.close();
+    }catch(error){
+      console.error(error);
+      setBusy(false);
+      alert("Export JPEG gagal: "+(error?.message||"Sila cuba sekali lagi."));
+    }
+  }
+
+  function buildDialog(){
+    dialog=document.createElement("dialog");
+    dialog.id="bcJpegExport";
+    dialog.setAttribute("aria-labelledby","bcJpegTitle");
+    dialog.innerHTML='<h2 id="bcJpegTitle">Export JPEG</h2><div class="bc-jpeg-body">'+
+      '<label class="bc-jpeg-choice"><input type="radio" name="bcJpegMode" value="current" checked><span id="bcJpegCurrentLabel">Page sekarang</span></label>'+
+      '<label class="bc-jpeg-choice"><input type="radio" name="bcJpegMode" value="all"><span id="bcJpegAllLabel">Semua page</span></label>'+
+      '<label class="bc-jpeg-choice"><input type="radio" name="bcJpegMode" value="custom">Pilih page</label>'+
+      '<div id="bcJpegCustom" hidden><input id="bcJpegRange" type="text" autocomplete="off" placeholder="Contoh: 2-4, 6" aria-label="Nombor page">'+
+      '<p id="bcJpegError" role="alert" hidden></p><div id="bcJpegList"></div></div>'+
+      '<p class="bc-jpeg-note">Rupa dan susunan page ikut Tetapan PDF. Lebih daripada satu page dimuat turun sebagai satu fail ZIP.</p></div>'+
+      '<div class="bc-jpeg-foot"><button type="button" class="secondary" id="bcJpegCancel">Batal</button><button type="button" class="primary" id="bcJpegStart">Export JPEG</button></div>';
+    document.body.append(dialog);
+    dialog.addEventListener("input",onInput);
+    byId("bcJpegRange").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();start();}});
+    dialog.addEventListener("cancel",event=>{if(busy) event.preventDefault();});
+    dialog.addEventListener("click",event=>{if(event.target===dialog && !busy) dialog.close();});
+    byId("bcJpegCancel").addEventListener("click",()=>dialog.close());
+    byId("bcJpegStart").addEventListener("click",start);
+  }
+
+  function rename(button,text){
+    const node=[...button.childNodes].reverse().find(item=>item.nodeType===3 && item.textContent.trim());
+    if(node) node.textContent=text;
+  }
+
+  function init(){
+    if(byId("bcJpegExport")) return;
+    const vector=byId("exportPdfVector"),grid=vector.closest(".export-grid");
+    buildDialog();
+    // Butang lama disorok, bukan dibuang: Save PDF to Drive dan System Check masih guna exportPdf().
+    byId("exportPng").hidden=true;
+    byId("exportPdf").hidden=true;
+    rename(byId("previewPdf"),"View PDF");
+    rename(vector,"Export PDF (Vector)");
+    vector.className="primary";
+    const jpeg=document.createElement("button");
+    jpeg.id="bcExportJpeg";jpeg.type="button";jpeg.className="secondary";jpeg.textContent="Export JPEG";
+    jpeg.addEventListener("click",open);
+    grid.append(byId("previewPdf"),vector,jpeg);
+
+    document.querySelector("#pdfPreviewModal .pdf-preview-title strong").textContent="View PDF";
+    if(byId("bcPdfSettingsPreview")) byId("bcPdfSettingsPreview").textContent="View PDF";
+    // Export dari skrin View juga menghasilkan PDF vector.
+    const viewExport=byId("pdfPreviewExport");
+    viewExport.textContent="Export PDF (Vector)";
+    viewExport.addEventListener("click",event=>{
+      event.stopImmediatePropagation();
+      closePdfPreview();
+      exportPdfVector();
+    },true);
+
+    const backBase=closeTransientUiForAndroidBack;
+    closeTransientUiForAndroidBack=function(){
+      if(dialog.open){if(!busy) dialog.close();return true;}
+      return backBase.apply(this,arguments);
+    };
+  }
+  // Selepas part044, yang menyediakan Tetapan PDF dengan cara yang sama.
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>setTimeout(init,0),{once:true});
+  else init();
+})();
+</script>
