@@ -1,0 +1,144 @@
+
+<script>
+/* Susun tajuk projek (kiri) dan nama Group + Option (kanan) pada header halaman PDF.
+   Dikongsi oleh Export PDF, Preview PDF dan PDF Vector supaya hasilnya sentiasa sama.
+   Teks pendek kekal pada susunan asal. Jika nama Group tidak muat, ia dipecahkan
+   kepada beberapa baris dan, jika perlu, ruang tajuk dikecilkan. Teks tidak bertindih. */
+function layoutPdfPageHeader({title,groupName,optionNo,titleX,right,top,logoHeight,separator}){
+  const ctx=document.createElement("canvas").getContext("2d");
+  const GAP=45, AREA=430;
+  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
+  const width=(text,size,weight=700)=>{
+    ctx.font=`${weight} ${size}px Arial, Helvetica, sans-serif`;
+    return ctx.measureText(text).width;
+  };
+  const fits=(lines,max,size,weight)=>lines.every(line=>width(line,size,weight)<=max);
+
+  function wrap(text,max,size,weight=700,breakWords=false){
+    const lines=[];
+    let line="";
+    for(let word of text.split(" ").filter(Boolean)){
+      if(line && width(line+" "+word,size,weight)<=max){line+=" "+word;continue;}
+      if(line) lines.push(line);
+      while(breakWords && word.length>1 && width(word,size,weight)>max){
+        let n=word.length-1;
+        while(n>1 && width(word.slice(0,n),size,weight)>max) n--;
+        lines.push(word.slice(0,n));
+        word=word.slice(n);
+      }
+      line=word;
+    }
+    if(line) lines.push(line);
+    return lines;
+  }
+
+  // Pilihan terakhir untuk teks yang terlampau panjang.
+  function truncate(lines,count,max,size,weight){
+    if(lines.length<=count) return lines;
+    const kept=lines.slice(0,count);
+    let last=kept[count-1];
+    while(last && width(last+"...",size,weight)>max) last=last.slice(0,-1);
+    kept[count-1]=last.trim()+"...";
+    return kept;
+  }
+
+  // "Court 1 (Futsal, Netball)": teks dalam kurungan terakhir menjadi subtitle.
+  const label=clean(groupName);
+  const match=label.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  const hasSubtitle=!!(match && match[1].trim() && match[2].trim());
+  const main=(hasSubtitle?match[1].trim():label).toUpperCase();
+  const subtitle=hasSubtitle?clean(match[2]).toUpperCase():"";
+  const option=`OPTION ${optionNo}`;
+  const inline=main?main+separator+option:option;
+  const centerY=top+logoHeight/2;
+
+  // Susunan asal: nama Group dan Option pada satu baris dalam ruang 430px.
+  function standardGroup(){
+    let size=subtitle?42:44;
+    while(size>30 && width(inline,size)>AREA) size-=2;
+    if(width(inline,size)>AREA) return null;
+    if(!subtitle) return {area:AREA,items:[{text:inline,y:centerY,size,weight:700}]};
+    for(let sub=28;sub>=22;sub-=2){
+      const lines=wrap(subtitle,AREA,sub,600);
+      if(lines.length>2 || !fits(lines,AREA,sub,600)) continue;
+      const step=sub*1.10;
+      const y=centerY-(size+8+lines.length*step)/2+size/2;
+      return {area:AREA,items:[
+        {text:inline,y,size,weight:700},
+        ...lines.map((text,i)=>({text,y:y+size/2+8+step/2+i*step,size:sub,weight:600}))
+      ]};
+    }
+    return null;
+  }
+
+  // Nama panjang: nama Group berbilang baris, kemudian Option pada baris sendiri.
+  function stackedGroup(area,size,force){
+    const sub=Math.max(12,Math.round(size*.74));
+    const step=size*1.10, subStep=sub*1.10;
+    let mainLines=wrap(main,area,size,700,force);
+    let subLines=subtitle?wrap(subtitle,area,sub,600,force):[];
+    if(force){
+      subLines=truncate(subLines,2,area,sub,600);
+      const room=Math.max(1,Math.floor((logoHeight-subLines.length*subStep)/step)-1);
+      mainLines=truncate(mainLines,room,area,size,700);
+    }
+    const height=(mainLines.length+1)*step+subLines.length*subStep;
+    if(!force && (height>logoHeight || !fits(mainLines,area,size) || !fits(subLines,area,sub,600))) return null;
+    let y=centerY-height/2;
+    const items=[...mainLines,option].map(text=>{
+      const item={text,y:y+step/2,size,weight:700};
+      y+=step;
+      return item;
+    });
+    subLines.forEach(text=>{
+      items.push({text,y:y+subStep/2,size:sub,weight:600});
+      y+=subStep;
+    });
+    return {area,items};
+  }
+
+  function longGroup(){
+    for(const area of [AREA,620,800,1000]){
+      for(let size=40;size>=28;size--){
+        const result=stackedGroup(area,size,false);
+        if(result) return result;
+      }
+    }
+    for(let size=27;size>=20;size--){
+      const result=stackedGroup(1000,size,false);
+      if(result) return result;
+    }
+    return stackedGroup(1000,20,true);
+  }
+
+  function titleItems(max){
+    const text=clean(title).toUpperCase();
+    if(!text) return [];
+    const height=logoHeight-8;
+    let size=50, lines=[];
+    for(;size>=25;size--){
+      lines=wrap(text,max,size);
+      if(lines.length<=3 && lines.length*size*1.08<=height && fits(lines,max,size)) break;
+    }
+    if(size<25){
+      for(size=36;size>=16;size--){
+        lines=wrap(text,max,size,700,true);
+        if(lines.length*size*1.08<=height) break;
+      }
+      if(size<16){
+        size=16;
+        lines=truncate(lines,Math.floor(height/(size*1.08)),max,size,700);
+      }
+    }
+    const step=size*1.08;
+    const first=top+8+height/2-lines.length*step/2+step/2;
+    return lines.map((line,i)=>({text:line,x:titleX,y:first+i*step,size,weight:700,align:"left"}));
+  }
+
+  const group=standardGroup() || longGroup();
+  return [
+    ...titleItems(Math.max(420,right-group.area-GAP-titleX)),
+    ...group.items.map(item=>({...item,x:right,align:"right"}))
+  ];
+}
+</script>
